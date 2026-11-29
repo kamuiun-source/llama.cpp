@@ -171,6 +171,7 @@ struct llama_context {
     void set_mtp_logit_trace(bool enabled) { mtp_logit_trace_enabled = enabled; }
     int set_expert_hip_next_router_prefetch(bool enabled);
     int set_expert_hip_prefill(bool enabled);
+    int set_expert_hip_prefill_width(uint32_t width);
 
     int encode(const llama_batch_ext & batch_inp);
     int decode(const llama_batch_ext & batch_inp, bool prefill = false, bool prefill_wide = true, bool target_mtp_verify = false,
@@ -439,6 +440,7 @@ private:
     bool mtp_verify_three_vulkan_waves = false;
     bool mtp_logit_trace_enabled = false;
     uint32_t target_mtp_verify_width = 0;
+    uint32_t hip_prefill_width = 0;
 
     sched_params sched_params_cur;
 

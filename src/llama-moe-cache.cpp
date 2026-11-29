@@ -1,4 +1,5 @@
 #include "llama-moe-cache.h"
+#include "llama-hip-prefill-width.h"
 
 #include "llama-expert-placement.h"
 #include "llama-ext.h"
@@ -1229,13 +1230,13 @@ struct llama_moe_cache::impl {
                 LLAMA_LOG_INFO("packed prompt trace: enabled, prompt-only batch-2 Router IDs\n");
             }
             const char * prompt_statistics = std::getenv("LLAMA_EXPERT_PREFILL_STATS");
-            prompt_stats = placement->prefill_tokens == 512 ||
+            prompt_stats = placement->prefill_tokens >= llama_hip_prefill_width::lane_chunk ||
                 (prompt_statistics && std::strcmp(prompt_statistics, "1") == 0);
             const char * logical_ticks = std::getenv("LLAMA_EXPERT_PREFILL_LOGICAL_TICKS");
-            prefill_logical_ticks = placement->prefill_tokens == 512 &&
+            prefill_logical_ticks = placement->prefill_tokens >= llama_hip_prefill_width::lane_chunk &&
                 logical_ticks && std::strcmp(logical_ticks, "1") == 0;
             const char * overlap_ten = std::getenv("LLAMA_EXPERT_PREFILL_OVERLAP_TEN");
-            prefill_overlap_ten = hip_prefill || (placement->prefill_tokens == 512 &&
+            prefill_overlap_ten = hip_prefill || (placement->prefill_tokens >= llama_hip_prefill_width::lane_chunk &&
                 (!overlap_ten || std::strcmp(overlap_ten, "0") != 0));
             if (prefill_overlap_ten && reg) {
                 prefill_create = reinterpret_cast<prefill_create_t>(ggml_backend_reg_get_proc_address(reg, "ggml_backend_vk_prefill_upload_create"));
@@ -2129,7 +2130,7 @@ struct llama_moe_cache::impl {
                 throw std::runtime_error("invalid compact prefill expert ID");
             }
             by_expert[expert].push_back(lane);
-            if (by_expert[expert].size() > 512) {
+            if (by_expert[expert].size() > size_t(dst->ne[2])) {
                 throw std::runtime_error("compact prefill requires unique top-k experts per token");
             }
         }
@@ -2168,17 +2169,9 @@ struct llama_moe_cache::impl {
             }
         }
         auto execute = [&](const std::vector<int32_t> & experts) {
-            std::vector<int32_t> lanes;
-            for (const auto expert : experts) {
-                if (lanes.size() + by_expert[expert].size() > 512) {
-                    compact_chunk(backend, l, dst, lanes, selected, slots);
-                    lanes.clear();
-                }
-                lanes.insert(lanes.end(), by_expert[expert].begin(), by_expert[expert].end());
-            }
-            if (!lanes.empty()) {
-                compact_chunk(backend, l, dst, lanes, selected, slots);
-            }
+            llama_hip_prefill_width::execute_chunks(by_expert, experts, [&](const auto & chunk) {
+                compact_chunk(backend, l, dst, chunk, selected, slots);
+            });
         };
         if (prefill_overlap_ten && !hip_prefill && !compact_upload_attempted && !cold.empty()) {
             compact_upload_attempted = true;
@@ -3675,7 +3668,7 @@ struct llama_moe_cache::impl {
             }
             if ((placement->dynamic_resident || placement->hip_overlap_promotion) && (!use_waves || wave == 0)) {
                 ++l.packed_lookups;
-                if (placement->prefill_tokens == 512 && prompt_active &&
+                if (placement->prefill_tokens >= llama_hip_prefill_width::lane_chunk && prompt_active &&
                         (placement->hip_prefill_reserved == llama_expert_placement::hip_overlap_mode::off || hip_prefill_enabled)) {
                     ++prefill_native_steps;
                 }
@@ -4272,7 +4265,7 @@ struct llama_moe_cache::impl {
                         compact_upload_job != nullptr, prefill_overlap_submits, prefill_overlap_bytes, prefill_overlap_windows,
                         prefill_overlap_pending_windows, prefill_overlap_fallbacks, prefill_overlap_fallback_layers);
             }
-            if (placement->prefill_tokens == 512) {
+            if (placement->prefill_tokens >= llama_hip_prefill_width::lane_chunk) {
                 LLAMA_LOG_INFO("packed expert prefill ticks: enabled=%d layer_steps=%" PRIu64 " tokens=%" PRIu64
                         " advanced_ticks=%" PRIu64 " min_delta=%" PRIu64 " max_delta=%" PRIu64
                         " last_use_age_sum=%" PRIu64 " native_steps=%" PRIu64 " native_ticks=%" PRIu64 "\n",
@@ -4697,7 +4690,9 @@ ggml_tensor * llama_moe_cache::get_slot_map(int32_t il, int64_t n_tokens, int64_
 }
 
 bool llama_moe_cache::compact_prefill(int64_t n_tokens) const {
-    return pimpl->placement && pimpl->placement->prefill_tokens == 512 && n_tokens > 2 && n_tokens <= 512;
+    const auto * placement = pimpl->placement;
+    return placement && placement->prefill_tokens >= llama_hip_prefill_width::lane_chunk &&
+            n_tokens > 2 && n_tokens <= placement->prefill_tokens;
 }
 
 bool llama_moe_cache::wide_prefill_enabled() const {

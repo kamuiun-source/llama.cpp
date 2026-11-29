@@ -18,6 +18,7 @@ LLAMA_API int32_t llama_process_prefill_narrow(struct llama_context * ctx, struc
 LLAMA_API int llama_set_expert_hip_next_router_prefetch(struct llama_context * ctx, bool enabled);
 LLAMA_API bool llama_set_expert_scratch_lru(bool enabled);
 LLAMA_API int llama_set_expert_hip_prefill(struct llama_context * ctx, bool enabled);
+LLAMA_API int llama_set_expert_hip_prefill_width(struct llama_context * ctx, uint32_t width);
 LLAMA_API int32_t llama_process_mtp_verify(struct llama_context * ctx, struct llama_batch_ext * batch);
 LLAMA_API bool llama_mtp_vocab_subset_enabled(const struct llama_context * ctx);
 enum class llama_mtp_draft_row { normal, eager, lazy };

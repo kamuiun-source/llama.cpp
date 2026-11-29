@@ -1,6 +1,7 @@
 #pragma once
 
 #include "src/llama-ext.h"
+#include "src/llama-hip-prefill-width.h"
 #include "log.h"
 
 #include <cstdlib>
@@ -24,6 +25,7 @@ inline bool server_refresh_expert_output_modes(llama_context * target, int & scr
     static bool invalid = false;
     static bool prefetch_unsupported = false;
     static bool prefill_unsupported = false;
+    static bool width_unsupported = false;
 
     const auto apply_scratch_lru = [&](int mode) {
         const bool enabled = mode != 0;
@@ -43,6 +45,8 @@ inline bool server_refresh_expert_output_modes(llama_context * target, int & scr
     bool want_prefill = startup_prefill;
     bool seen_prefetch = false;
     bool seen_prefill = false;
+    constexpr std::string_view width_key = "HIP_PREFILL_WIDTH=";
+    int want_width = 0;
     int want_scratch_lru = -1;
     while (valid && !text.empty()) {
         const auto end = text.find('\n');
@@ -60,6 +64,9 @@ inline bool server_refresh_expert_output_modes(llama_context * target, int & scr
         } else if (!seen_prefill && (line == "HIP_PREFILL=on" || line == "HIP_PREFILL=off")) {
             want_prefill = line == "HIP_PREFILL=on";
             seen_prefill = true;
+        } else if (!want_width && line.substr(0, width_key.size()) == width_key) {
+            want_width = llama_hip_prefill_width::parse(line.substr(width_key.size()));
+            valid = want_width != 0;
         } else if (want_scratch_lru < 0 && (line == "SCRATCH_LRU=on" || line == "SCRATCH_LRU=off")) {
             want_scratch_lru = line == "SCRATCH_LRU=on";
         } else {
@@ -85,6 +92,8 @@ inline bool server_refresh_expert_output_modes(llama_context * target, int & scr
     const bool prefetch_changed = apply(llama_set_expert_hip_next_router_prefetch(target, want_prefetch),
             prefetch_unsupported, "NEXT_ROUTER_PREFETCH");
     const bool prefill_changed = apply(llama_set_expert_hip_prefill(target, want_prefill), prefill_unsupported, "HIP_PREFILL");
+    const bool width_changed = apply(llama_set_expert_hip_prefill_width(target, want_width),
+            width_unsupported, "HIP_PREFILL_WIDTH");
     apply_scratch_lru(want_scratch_lru);
-    return prefetch_changed || prefill_changed;
+    return prefetch_changed || prefill_changed || width_changed;
 }

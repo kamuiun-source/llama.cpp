@@ -1,4 +1,5 @@
 #include "llama-context.h"
+#include "llama-hip-prefill-width.h"
 
 #include "../ggml/src/ggml-gpu-output-modes.h"
 #include "../ggml/src/ggml-hip-narrow-iq-prefill.h"
@@ -1303,6 +1304,27 @@ int llama_context::set_expert_hip_prefill(bool enabled) {
     }
     synchronize();
     moe_cache->set_hip_prefill(enabled);
+    return 1;
+}
+
+int llama_context::set_expert_hip_prefill_width(uint32_t width) {
+    if (!moe_cache || !moe_cache->hip_prefill_supported()) {
+        return width ? -1 : 0;
+    }
+    const auto capacity = uint32_t(model.expert_placement->prefill_tokens);
+    if (width != 0 && (!llama_hip_prefill_width::supported(width) || width > capacity)) {
+        return -1;
+    }
+    const auto effective = [&](uint32_t cap) {
+        return cap ? std::min(cap, n_ubatch_prefill()) : n_ubatch_prefill();
+    };
+    const auto previous = effective(hip_prefill_width);
+    hip_prefill_width = width;
+    const auto current = effective(hip_prefill_width);
+    if (current == previous) {
+        return 0;
+    }
+    LLAMA_LOG_INFO("packed expert HIP prefill width: active=%u capacity=%u\n", current, capacity);
     return 1;
 }
 
@@ -2771,7 +2793,8 @@ int llama_context::decode(const llama_batch_ext & batch_inp, bool prefill, bool 
     llama_memory_context_ptr mctx;
     // Keep the reserved workspace. Narrow prompt graphs use the normal microbatch key.
     const bool use_wide_prefill = prefill && prefill_wide && (!moe_cache || moe_cache->wide_prefill_enabled());
-    const uint32_t n_ubatch = use_wide_prefill ? n_ubatch_prefill() :
+    const uint32_t n_ubatch = use_wide_prefill ?
+            std::min(n_ubatch_prefill(), hip_prefill_width ? hip_prefill_width : UINT32_MAX) :
             mtp_catchup ? uint32_t(batch_inp.tokens.size()) : std::max(cparams.n_ubatch, target_mtp_verify_width);
 
     while (true) {
@@ -5915,6 +5938,10 @@ int llama_set_expert_hip_next_router_prefetch(llama_context * ctx, bool enabled)
 
 int llama_set_expert_hip_prefill(llama_context * ctx, bool enabled) {
     return ctx->set_expert_hip_prefill(enabled);
+}
+
+int llama_set_expert_hip_prefill_width(llama_context * ctx, uint32_t width) {
+    return ctx->set_expert_hip_prefill_width(width);
 }
 
 bool llama_mtp_vocab_subset_enabled(const llama_context * ctx) {

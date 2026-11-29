@@ -1,4 +1,5 @@
 #include "llama-expert-placement.h"
+#include "llama-hip-prefill-width.h"
 
 #include "llama-impl.h"
 #include "llama-model-loader.h"
@@ -138,7 +139,7 @@ llama_expert_placement::llama_expert_placement(const char * path, ggml_backend_d
             if (small || large) {
                 throw std::runtime_error("HIP expert prefill cannot use Vulkan prefill flags");
             }
-            return 512;
+            return llama_hip_prefill_width::startup_capacity();
         }
         if (small && large) {
             throw std::runtime_error("select only one packed expert prefill experiment");
