@@ -16,6 +16,8 @@ IQ2_S Strataは既存の符号復号とQ8_1入力共有を使い、同型のLDS�
 
 単一バンク・Expert直接DMAのDocker設定は [固定3幅の採用設定](../rocm/10-decode-pipeline.md#単一バンク固定3幅の採用設定)、機能別のON/OFFは [固定3幅の起動フラグ一覧](../rocm/10-decode-pipeline.md#固定3幅の起動フラグ一覧) を参照。移植を取り込んだ `codex/rocm-integrated-test` のMI50では、符号復号 `GGML_HIP_GFX906_IQ_SIGN_DECODE=1`、LDS先読み `GGML_HIP_GFX906_IQ3_XXS_LDS_PREFETCH=1`、3位置での出力4行 `GGML_HIP_GFX906_IQ3_XXS_LDS_ROW_GROUPS=1` を採用する。
 
+通常起動の非同期プリフィルは `LLAMA_EXPERT_HIP_PREFILL=1` と `LLAMA_EXPERT_HIP_PREFILL_CAPACITY=2048` を指定する。サーバーは `-b 2048 -ub 2`。固定MTP 3幅の検証はそのまま使う。[プリフィル幅の採用と計測](../rocm/11-prefill-width.md#通常起動は2048幅)
+
 ### 現行の高速化一覧
 
 固定3幅の統合版で使用する設定。表の環境変数は `1`、モードファイルの値は `on`。

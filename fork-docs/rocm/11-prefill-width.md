@@ -13,7 +13,7 @@
 
 RTX 4070 Ti＋MI50の固定MTP 3幅では、2,048を通常のプリフィル幅として採用する。4,081トークンでは1,024幅より9.0%高いプリフィル速度が出た。8,173トークンで3,072に広げた場合の時間短縮は各1回の測定で0.412秒で、MI50の最小空きは720から507 MiBに減った。
 
-`codex/rocm-prefill-width` のビルドを使い、普段の固定3幅Docker起動に `-e LLAMA_EXPERT_HIP_PREFILL_CAPACITY=2048` を追加する。サーバーは `-b 2048 -ub 2` を指定し、`LLAMA_EXPERT_HIP_PREFILL=1` も維持する。環境変数未指定時のコード既定は512。
+`codex/rocm-integrated-test` のビルドを使い、固定3幅の通常Docker起動に `-e LLAMA_EXPERT_HIP_PREFILL_CAPACITY=2048` を追加する。サーバーは `-b 2048 -ub 2` を指定し、`LLAMA_EXPERT_HIP_PREFILL=1` も維持する。環境変数未指定時のコード既定は512。
 
 `LLAMA_EXPERT_OUTPUT_MODE_FILE` に `HIP_PREFILL_WIDTH=512`、`HIP_PREFILL_WIDTH=1024`、`HIP_PREFILL_WIDTH=2048`、`HIP_PREFILL_WIDTH=3072` のいずれか1行を指定すると、起動時に確保した幅まで切り替えられる。通常起動ではこの行を省略して起動幅を使うか、`HIP_PREFILL_WIDTH=2048` を指定する。3,072で再計測する場合は起動容量と `-b` をどちらも3072にする。既存の設定行は維持する。ホストで更新する場合は、モードファイルの親ディレクトリをマウントしてファイルを原子的に置き換える。
 

@@ -214,7 +214,7 @@ docker run --rm --gpus all \
 
 #### 単一バンク・固定3幅の採用設定
 
-`codex/rocm-prefill-width` で通常のプリフィル幅を2,048にするには、Dockerに `-e LLAMA_EXPERT_HIP_PREFILL_CAPACITY=2048` を追加し、サーバーを `-b 2048 -ub 2` で起動する。既存の非同期プリフィル設定と組み合わせる。[採用の根拠と切り替え方法](11-prefill-width.md#通常起動は2048幅)
+ROCm統合版の通常起動では、非同期プリフィル幅を2,048にする。下記のDockerオプションを使い、サーバーは `-b 2048 -ub 2` で起動する。[採用の根拠と切り替え方法](11-prefill-width.md#通常起動は2048幅)
 
 2026-11-25に移植ブランチを `codex/rocm-integrated-test` に取り込んだ。統合版の固定3幅では、次層Expert先読み・非同期プリフィルと採用済みの移植機能を組み合わせる。MI50からRTXへの戻りの直接書き込みは、既存の `GGML_SCHED_HIP_ASYNC_RETURN=1` と共有ピン留めの設定に統合した。単一バンク・固定3幅のDocker起動オプションに以下を加える。
 
@@ -237,6 +237,7 @@ docker run --rm --gpus all \
   -e GGML_HIP_GFX906_IQ3_XXS_LDS_PREFETCH=1 \
   -e GGML_HIP_GFX906_IQ3_XXS_LDS_ROW_GROUPS=1 \
   -e LLAMA_EXPERT_HIP_PREFILL=1 \
+  -e LLAMA_EXPERT_HIP_PREFILL_CAPACITY=2048 \
   -e LLAMA_EXPERT_HIP_NEXT_ROUTER_PREFETCH=1 \
 ```
 
