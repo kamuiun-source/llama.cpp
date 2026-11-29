@@ -10,13 +10,14 @@ namespace llama_hip_prefill_width {
 constexpr int lane_chunk = 512;
 
 inline bool supported(uint32_t width) {
-    return width == 512 || width == 1024 || width == 2048;
+    return width == 512 || width == 1024 || width == 2048 || width == 3072;
 }
 
 inline int parse(std::string_view value) {
     if (value == "512")  { return 512; }
     if (value == "1024") { return 1024; }
     if (value == "2048") { return 2048; }
+    if (value == "3072") { return 3072; }
     return 0;
 }
 
@@ -27,7 +28,7 @@ inline int startup_capacity() {
     }
     const int capacity = parse(value);
     if (!capacity) {
-        throw std::runtime_error("LLAMA_EXPERT_HIP_PREFILL_CAPACITY must be 512, 1024 or 2048");
+        throw std::runtime_error("LLAMA_EXPERT_HIP_PREFILL_CAPACITY must be 512, 1024, 2048 or 3072");
     }
     return capacity;
 }
