@@ -1,14 +1,22 @@
 # 親エージェントの再開メモ
 
-更新 2026-11-25
+更新 2026-11-29
 
 開始・再開・コンテキスト圧縮後に読む。作業中の判断が変わったら該当箇所を更新する。詳細な作業履歴は [coordinator-memory.md](coordinator-memory.md)、技術調査と検証待ちは [research-notes.md](research-notes.md)、再現用の設定は [runtime-flags.md](runtime-flags.md) に残す。
 
+## 今の参照先
+
+- **通常起動** — ROCm統合版は固定MTP 3幅・プリフィル2,048幅。[起動設定](../rocm/10-decode-pipeline.md#単一バンク固定3幅の採用設定) · [採用フラグ](runtime-flags.md#linux-rocm固定3幅の採用設定)
+- **最新の計測** — 8Kでは2,048幅で351.69 tok/s、MI50最小空き720 MiB。3,072幅は比較用。[最新計測](../rocm/latest-performance.md) · [プリフィル比較](../rocm/11-prefill-width.md)
+- **次に調べる箇所** — 外側の幅2,048を固定し、内側のExpertグラフ準備・同期待ち、MI50のgate/upとdown、RTXのQSAとGDN、計算と重ならないExpert転送を分けて測る。[公開実装と計測項目](../research/prefill/rocm-prefill-public-implementations-20261129.md)
+- **過去の試作を探す** — [テーマ別の目次](../research/README.md)と[作業・判断の履歴](coordinator-memory.md)。
+
+## これまでの測定と判断
 
 - 8枠のExpert先読みで必要な枠だけHIPイベント待ちする `LLAMA_EXPERT_HIP_NEXT_ROUTER_HIT_WAIT=1` を試作。固定3幅の実測はON 39.07 tok/s（2回合算）、同一ビルドの旧方式OFF 36.68（1回）、過去の8枠の旧方式38.81。転送関連のCPU待ち合計は6.09→6.27 ms/検証で低下せず、既定OFF。全3回の応答中スワップアウト0。原本のアドレスに絞ったトレースで、スワップアウトがない回にも原本の無効化とAMDGPU側からの回収要求を観測した。[試作と測定](../rocm/09-single-bank-mtp3.md#使用する先読みだけ完了を待つ試作)
-## 現在の状態
 
-- 幅2,048のプリフィルを公開実装と照合。現行のExpertタイル表と10枠並行転送を確認し、内側512レーンの小グラフ、gfx906のdownタイル・量子重み再配置、最初の未常駐転送の候補を記録した。[公開実装の調査](../research/rocm-prefill-public-implementations-20261129.md)
+
+- 幅2,048のプリフィルを公開実装と照合。現行のExpertタイル表と10枠並行転送を確認し、内側512レーンの小グラフ、gfx906のdownタイル・量子重み再配置、最初の未常駐転送の候補を記録した。[公開実装の調査](../research/prefill/rocm-prefill-public-implementations-20261129.md)
 
 - ROCm統合版のRTX 4070 Ti＋MI50・固定MTP 3幅ではプリフィル幅2,048を通常起動に採用。3,072は比較用に保持。通常起動は `LLAMA_EXPERT_HIP_PREFILL_CAPACITY=2048` と `-b 2048 -ub 2`。[設定と判断根拠](../rocm/11-prefill-width.md#通常起動は2048幅)
 
@@ -20,15 +28,15 @@
 
 - 統合版 `0cf44ff8e` の固定3幅・通常採用設定でベンチマーク画像を作成。対話5問×3セットは129.09 / 60.73 tok/s（プリフィル / デコード）、第4問のデコード70.34 tok/s、512連続生成63.04 tok/s。入力長別は485〜4,081トークンで測定し、スワップアウト0。[ベンチマーク集計](../rocm/latest-performance.md#統合版の負荷別ベンチマーク2026-11-29)
 
-- `codex/rocm-rtx-ranked-experts`（`ccfdf6d4f`）の計測資料を統合版に保存。公開順位301〜310位をRTXに常駐させる試作は通常Expert H2Dが11.95%減、生成64.450→64.234 tok/sかつ空きVRAM約1 GiB減でコードは未統合。先行投入は試作ブランチ内のみ既定ON。集約融合とレーン絞り込みの結果・設定もメモに保存。 [試作履歴](../research/rocm-mtp3-rtx-ranked-experts.md)
+- `codex/rocm-rtx-ranked-experts`（`ccfdf6d4f`）の計測資料を統合版に保存。公開順位301〜310位をRTXに常駐させる試作は通常Expert H2Dが11.95%減、生成64.450→64.234 tok/sかつ空きVRAM約1 GiB減でコードは未統合。先行投入は試作ブランチ内のみ既定ON。集約融合とレーン絞り込みの結果・設定もメモに保存。 [試作履歴](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 
-- LRU既定ONの統合版 `c6fb78eb4` を固定3幅・上限512で自然生成比較。ON3回合算62.30 tok/s、OFF1回60.68。本体31.292対31.220 ms/検証。後半ON2回は31.137 ms/検証、通常H2Dのバイト数は検証あたりOFF比で約14%減。全20応答EOS、スワップアウト0。[採用後の比較](../research/rocm-mtp3-scratch-lru.md#採用後の統合版でonを3回offを1回)
+- LRU既定ONの統合版 `c6fb78eb4` を固定3幅・上限512で自然生成比較。ON3回合算62.30 tok/s、OFF1回60.68。本体31.292対31.220 ms/検証。後半ON2回は31.137 ms/検証、通常H2Dのバイト数は検証あたりOFF比で約14%減。全20応答EOS、スワップアウト0。[採用後の比較](../research/expert/rocm-mtp3-scratch-lru.md#採用後の統合版でonを3回offを1回)
 
-- 仮置き枠LRUを固定3幅の同一履歴・MTP候補で再比較。OFF→ON→ON→OFF、各回527検証・提案1,054・採用686。通常H2Dバイトは合算54.3%減、本体1.331 ms/検証短縮。Expert状態が温まった後半組でも19.7%減、0.486 ms/検証短縮。2026-11-28に統合版で採用し、対象構成の通常起動を既定ONにした。比較時は既存のExpertモードファイルに `SCRATCH_LRU=off`。[固定候補比較](../research/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
+- 仮置き枠LRUを固定3幅の同一履歴・MTP候補で再比較。OFF→ON→ON→OFF、各回527検証・提案1,054・採用686。通常H2Dバイトは合算54.3%減、本体1.331 ms/検証短縮。Expert状態が温まった後半組でも19.7%減、0.486 ms/検証短縮。2026-11-28に統合版で採用し、対象構成の通常起動を既定ONにした。比較時は既存のExpertモードファイルに `SCRATCH_LRU=off`。[固定候補比較](../research/expert/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
 
-- 統合版 `8bb448c2e` から `codex/rocm-scratch-lru` を作成。固定3幅の仮置き枠が満杯のときだけ追い出し順をLRUにし、`LLAMA_EXPERT_OUTPUT_MODE_FILE` の `SCRATCH_LRU=off|on` をリクエスト間で切り替え。上限512の固定5問を同一サーバーのOFF→ON→ON→OFFで各2回測定。通常H2D 8,469→3,985件、本体31.76→31.49 ms/検証、生成59.45→62.84 tok/s。MTP採用率と生成IDは条件間で異なった。試作時の既定はOFF。[実機比較](../research/rocm-mtp3-scratch-lru.md#固定3幅上限512の実モデル比較)
+- 統合版 `8bb448c2e` から `codex/rocm-scratch-lru` を作成。固定3幅の仮置き枠が満杯のときだけ追い出し順をLRUにし、`LLAMA_EXPERT_OUTPUT_MODE_FILE` の `SCRATCH_LRU=off|on` をリクエスト間で切り替え。上限512の固定5問を同一サーバーのOFF→ON→ON→OFFで各2回測定。通常H2D 8,469→3,985件、本体31.76→31.49 ms/検証、生成59.45→62.84 tok/s。MTP採用率と生成IDは条件間で異なった。試作時の既定はOFF。[実機比較](../research/expert/rocm-mtp3-scratch-lru.md#固定3幅上限512の実モデル比較)
 
-- GPU間受け渡しとExpert転送の公開実装を調査。vLLMの非連続コピー一括発行、UCXとMoE-Infinityの完了管理、MoE-Infinityの計算窓ベース先読み予算を照合した。実ミス優先は採用済み。次に詰める候補は先読み発行のバイト予算と、MI50→RTXの宛先側同期の理由別計測。[調査メモ](../research/rocm-handoff-expert-transfer-20261127.md)
+- GPU間受け渡しとExpert転送の公開実装を調査。vLLMの非連続コピー一括発行、UCXとMoE-Infinityの完了管理、MoE-Infinityの計算窓ベース先読み予算を照合した。実ミス優先は採用済み。次に詰める候補は先読み発行のバイト予算と、MI50→RTXの宛先側同期の理由別計測。[調査メモ](../research/transfers/rocm-handoff-expert-transfer-20261127.md)
 
 - D4採用後の統合版でCUDA Graph単位とROCmを同時トレース。実3位置270検証で本体36.934、両GPU・DMA非活動6.885 ms/検証。非活動の最大項目は重み以外の受け渡し2.516。Expert H2D完了待ちは第4問で9.317 ms/検証に集中。主計測はリクエスト上限128。ランナーの既定を512に直した補助計測では全問EOS、通常実行と生成ID一致。RTXのMMVQは9.307 ms/検証（Q6_K 6.683、Q8_0 2.625）。[詳細内訳](../rocm/latest-performance.md#d4採用後の統合版で検証を詳細計測)
 
@@ -45,11 +53,11 @@
 - catch-up統合は通常ONを継続。Astraが有効フラグと最新のJSONL・応答・別条件のlogitトレースを照合し、CPU Expertと次層先読みの組み合わせ、次点でプリフィルの常駐別グループ化を候補にした。第1問の分岐の原因は未特定。[採用一覧と数値差の候補](runtime-flags.md#現行の高速化一覧)
 - 同じFlash Next GGUFとWikiText-2の512トークン×2区間で、mxxm同梱の比較元はPPL 2.7831、現行のRTX＋MI50は2.7650。固定3幅専用経路はこの評価の対象外。[Perplexity計測](../rocm/latest-performance.md#同じggufによるperplexityの短い比較)
 - 統合版の固定3幅・採用設定ONでも、サーバーAPIから同じ510正解トークンのサンプラー適用前確率を取得した。PPL 2.8780。通常PPLとFlash Attention・マイクロバッチ・評価経路が異なり、固定3幅だけの効果は未分離。[固定3幅のPerplexity](../rocm/latest-performance.md#通常の採用設定と固定3幅でのperplexity)
-- 固定3幅のMI50でIQ2_SとIQ4_NLを再調査。IQ2_Sは現行コードブックから符号込み4値LUTを7,232 Bで構成でき、全格子・全符号の復号一致をホストで確認。IQ4_NLはFurnaceのニブル・スケール別配置を現行2行のまま1層単体で比較する案。Furnaceの公開IQ4_NL経路は2次元重み向け、HerReiのExpert経路は1位置。新規GPU試作・計測は未実施。[論文と公開実装の再調査](../research/gfx906-iq2s-iq4nl-20261126.md)
+- 固定3幅のMI50でIQ2_SとIQ4_NLを再調査。IQ2_Sは現行コードブックから符号込み4値LUTを7,232 Bで構成でき、全格子・全符号の復号一致をホストで確認。IQ4_NLはFurnaceのニブル・スケール別配置を現行2行のまま1層単体で比較する案。Furnaceの公開IQ4_NL経路は2次元重み向け、HerReiのExpert経路は1位置。新規GPU試作・計測は未実施。[論文と公開実装の再調査](../research/kernels/gfx906-iq2s-iq4nl-20261126.md)
 
-- `codex/rocm-integrated-test` の `cde1afc09` から `codex/rocm-mtp3-catchup-first-draft` を作成。固定3幅・2候補で、確定したcatch-upだけを次の第1候補の入力とまとめる。試作 `4336cdca7` は既定OFF。固定5問の各2回で生成56.60→60.85 tok/s、ドラフト＋catch-up 6.39→5.60 ms/検証。診断で採用0・1・2件のドラフトKV位置を確認。ONの第5問1回は43トークンで早期EOS。[条件、計測と調査](../research/mtp3-efficiency-20261125.md#固定3幅でのcatch-up統合の追加調査)
-  生成上限512・4K・会話KV再利用の各2回では57.55→60.20 tok/s、ドラフト＋catch-up 6.03→5.20 ms/検証。第5問は全4回で指定の4項目を含め自然に完結し、前回の途中EOSは再現せず。通常起動にONを採用。出力が変わり得ることをフラグの説明に明記。[512上限での計測](../research/mtp3-efficiency-20261125.md#会話kvを維持した512トークン上限の再計測)
-  HyperFlareを参照し、履歴行のKV専用処理、RTX内での候補間の受け渡し、2段のCUDA Graph化を候補として整理した。採用後のドラフトGGMLグラフは2回/検証。CUDA APIの起動・再captureは採用後構成で未計測。[次のMTP候補](../research/mtp3-efficiency-20261125.md#hyperflareを参考にした固定3幅mtpの次の統合候補)
+- `codex/rocm-integrated-test` の `cde1afc09` から `codex/rocm-mtp3-catchup-first-draft` を作成。固定3幅・2候補で、確定したcatch-upだけを次の第1候補の入力とまとめる。試作 `4336cdca7` は既定OFF。固定5問の各2回で生成56.60→60.85 tok/s、ドラフト＋catch-up 6.39→5.60 ms/検証。診断で採用0・1・2件のドラフトKV位置を確認。ONの第5問1回は43トークンで早期EOS。[条件、計測と調査](../research/mtp/mtp3-efficiency-20261125.md#固定3幅でのcatch-up統合の追加調査)
+  生成上限512・4K・会話KV再利用の各2回では57.55→60.20 tok/s、ドラフト＋catch-up 6.03→5.20 ms/検証。第5問は全4回で指定の4項目を含め自然に完結し、前回の途中EOSは再現せず。通常起動にONを採用。出力が変わり得ることをフラグの説明に明記。[512上限での計測](../research/mtp/mtp3-efficiency-20261125.md#会話kvを維持した512トークン上限の再計測)
+  HyperFlareを参照し、履歴行のKV専用処理、RTX内での候補間の受け渡し、2段のCUDA Graph化を候補として整理した。採用後のドラフトGGMLグラフは2回/検証。CUDA APIの起動・再captureは採用後構成で未計測。[次のMTP候補](../research/mtp/mtp3-efficiency-20261125.md#hyperflareを参考にした固定3幅mtpの次の統合候補)
 
 - packed ExpertのCPU並列計算と量子化共有を `codex/rocm-integrated-test` に統合。固定3幅の通常起動は `SINGLE_MISS_CPU=on`。物理コア数でCPUへ回す最大件数を決め、ほかのミスはMI50へ送る。[通常起動](../rocm/10-decode-pipeline.md#単一バンク固定3幅の採用設定)
 
@@ -292,15 +300,15 @@
 - 環境はWindows、RTX 4070 TiをCUDA、MI50をVulkanで使用。検証モデルはQwen3.8-Flash-Next UD-IQ3_XXS、MTPは別のQ8_0。各層の常駐Expertは300、入れ替え枠は20。未キャッシュ入力80トークン以上で最大512幅のPrefillを使用し、広幅のExpert転送は10枠ずつ計算と重ねる。
 - 直近の実測ソースは `C:/Users/kamui/.codex/worktrees/mtp-three-transfer-overlap/llama-hetero-moe`、対応するビルド先は `G:/AI/build-mtp-three-transfer-en`。ローカルで確認できたブランチ先端は `codex/mtp-three-integrated-validation` の `efc872328`。以後の採用差分を含むかは個々のコミットと作業ツリーで確認する。文書を編集している `rtx-cold-assist-v2` ワークツリーと実測ソースを区別する。
 
-## 次に見る順序
+## 過去の優先順位
 
-「次の改善」を聞かれたらこの一覧と既存の調査資料を先に読む。実装有無、実測結果、採否、コミット・pushの状況を必要に応じて確認し、判断に足りない箇所だけコードやログに戻る。現在は候補整理の段階。
+Vulkan検証とROCm移植初期に作った候補一覧。現行の優先順位は冒頭の「今の参照先」を参照する。
 
 | 順位 | 改善候補 | 次の判断 |
 | --- | --- | --- |
 | 1 | 短文対話向けの初期Expert配置 | 常駐300・入れ替え20・動的配置を固定し、初期配置だけを公開ヒット上位300と日本語・コード向け候補で比較する。配置作成用とは別の入力で、序盤と後半のミス・転送量・初回応答と生成速度を見る。 |
-| 2 | RAMからExpertアップロードまでのコピー | ミス時の待ちが大きい場合、RAM原本から直接DMAできる配置を検討。RAM内コピーの並列化は計測済みで優先度低。昇格時の先行書き戻しは、昇格後のクリティカルパスが短くなる根拠が得られた場合に検討。 [RAMコピー調査](../research/improvement1-upload-memcpy-results.md) |
-| 3 | 全ヒット層のRTX↔MI50受け渡し | Expertミスの影響が小さければ、共通RAMの行き戻りを含めた固定費を確認。CPU計時の待ちとGPU演算の重なりを考慮して、残っているコピー・同期・Submitを発生条件ごとに追う。 [受け渡し調査](../research/gpu-expert-handoff.md) |
+| 2 | RAMからExpertアップロードまでのコピー | ミス時の待ちが大きい場合、RAM原本から直接DMAできる配置を検討。RAM内コピーの並列化は計測済みで優先度低。昇格時の先行書き戻しは、昇格後のクリティカルパスが短くなる根拠が得られた場合に検討。 [RAMコピー調査](../research/transfers/improvement1-upload-memcpy.md#expert-upload-copy-results) |
+| 3 | 全ヒット層のRTX↔MI50受け渡し | Expertミスの影響が小さければ、共通RAMの行き戻りを含めた固定費を確認。CPU計時の待ちとGPU演算の重なりを考慮して、残っているコピー・同期・Submitを発生条件ごとに追う。 [受け渡し調査](../research/transfers/gpu-expert-handoff.md) |
 | 保留 | Expert先読み、RTX分担、IQ2_S/IQ3_XXS重み共有 | 先読みは予測精度と競合の確認から。RTX分担と重み共有には試作・実測がある。再試行には前回の制約を解消する根拠が必要。 |
 | 検討のみ | Cold Expert直接読み出し、層またぎのVulkan記録再利用、MTPツリー、Hot ExpertのQ8化 | PCIe読み出し、層間のCUDA依存、状態管理、VRAM予算を先に確認。Linux ROCm Phase 0は [移植メモ](../design/linux-rocm-port.md) で別に扱う。 |
 

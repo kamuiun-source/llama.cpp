@@ -4,9 +4,9 @@
 
 ## 再調査の起点
 
-- ExpertのRAM内コピー、書き戻し、連続配置は [転送実装の比較](../research/vllm-strata-transfers.md) と [RAMコピー計測](../research/improvement1-upload-memcpy-results.md) を参照。短文の初期配置比較を行う場合は、転送件数と待ち時間を別々に記録する。
-- 参考投稿の処理構成との差分は [デコード比較](../research/reference-decode-comparison-20261119.md)。Qwen3.8特化フォークからの候補は [実装調査](../research/qwen38-forks-decode.md) を参照する。
-- Vulkan Submit・Fence待ちの読み方は [待ち時間の内訳](../research/vulkan-wait-breakdown.md)。固定3幅の後段Submit削減とAutoの修正結果は [作業・決定履歴](coordinator-memory.md) の「高速3幅の統合検証」に記録済み。
+- ExpertのRAM内コピー、書き戻し、連続配置は [転送実装の比較](../research/transfers/vllm-strata-transfers.md) と [RAMコピー計測](../research/transfers/improvement1-upload-memcpy.md#expert-upload-copy-results) を参照。短文の初期配置比較を行う場合は、転送件数と待ち時間を別々に記録する。
+- 参考投稿の処理構成との差分は [デコード比較](../research/reference/reference-decode-comparison-20261119.md)。Qwen3.8特化フォークからの候補は [実装調査](../research/reference/qwen38-forks-decode.md) を参照する。
+- Vulkan Submit・Fence待ちの読み方は [待ち時間の内訳](../research/vulkan/vulkan-wait-breakdown.md)。固定3幅の後段Submit削減とAutoの修正結果は [作業・決定履歴](coordinator-memory.md) の「高速3幅の統合検証」に記録済み。
 
 ## Windows gfx906 / HIP
 

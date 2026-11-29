@@ -11,7 +11,7 @@
 2. **slot map は Expert 番号 → スロットの表で、大きさはトークン数によらない。** グラフは `get_rows(slot_map, ids)` でスロットを引き（`llama-graph.cpp` 2750 行付近）、`mul_mat_id` に渡す。トークン数の制限は 1 のチェックだけで、グラフの形としては N トークンでも成り立つ。
 3. **hot / cold を 2 回に分けて足し合わせる仕組みは既にある。** 常駐 bank の計算と cold バッファの計算を `ggml_add` で合算し（`llama-graph.cpp:2612-2620`）、それぞれ相手側の Expert を「ゼロ Expert」に向ける。ゼロ Expert は bank のスロット `n_resident`（=300）と、cold のスロット `n_slots` で、読み込み時に 0 で埋めている（`src/llama-expert-placement.cpp:183-187`）。
 4. **cold バッファは層ごとに `n_slots + 1` 枠**（`llama-expert-placement.cpp:111`）。1 つのバッファ `cold_buf` にまとめて確保されている（144-150 行）。採用設定（`BATCH_TOKENS=2`）では 21 枠 × 48 層。
-5. **Expert 1 件（3 plane 合計）の平均は約 2.05 MB。** 10 枠 × 48 層の追加で 982,272,000 B と記録されている値からの換算（`research/packed-expert-mtp-batch.md`）。`cold_buf` 全体は約 21 × 48 × 2.05 MB ≒ 2.06 GB の見込み。
+5. **Expert 1 件（3 plane 合計）の平均は約 2.05 MB。** 10 枠 × 48 層の追加で 982,272,000 B と記録されている値からの換算（`research/mtp/packed-expert-mtp-batch.md`）。`cold_buf` 全体は約 21 × 48 × 2.05 MB ≒ 2.06 GB の見込み。
 
 そのため、方式メモにある「リングバッファ用に VRAM を新しく確保する」案は、本書では次のように置き換える。
 

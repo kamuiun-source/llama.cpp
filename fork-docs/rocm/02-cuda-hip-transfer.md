@@ -36,4 +36,4 @@ CUDA と HIP のプラグインは同じバックエンド GUID を使う。ラ�
 
 ## 完了条件
 
-両方向のコピーが参照データとバイト単位で一致し、転送と解放を繰り返しても破損しない。CUDA と HIP の間でランタイム固有のイベントや VRAM ポインタを渡さない。根拠は [Vulkan Expert 実装の ROCm 移植調査](../research/linux-rocm-portability.md) を参照。
+両方向のコピーが参照データとバイト単位で一致し、転送と解放を繰り返しても破損しない。CUDA と HIP の間でランタイム固有のイベントや VRAM ポインタを渡さない。根拠は [Vulkan Expert 実装の ROCm 移植調査](../research/reference/linux-rocm-portability.md) を参照。

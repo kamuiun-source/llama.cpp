@@ -18,7 +18,7 @@ cmake --build G:/AI/build-rtx-validation --config Release --target llama-cli
 & ./fork-docs/scripts/start-dialogue-measurement.ps1 -Mode speed -ExpertRamRotation -SharedHostExpertInput -SharedHostExpertReturn -MtpDevicePending
 ```
 
-Compare generated text, draft acceptance, and decode throughput. Logs stay outside Git. [Fixed dialogue prompts](dialogue-benchmark-prompts.md)
+Compare generated text, draft acceptance, and decode throughput. Logs stay outside Git. [Fixed dialogue prompts](../dialogue-benchmark-prompts.md)
 
 ## Small checks
 

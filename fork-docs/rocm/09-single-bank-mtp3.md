@@ -645,7 +645,7 @@ ONの3.41 ms/検証の区間内で、HIP APIの時間は `hipStreamSynchronize` 
 
 最初にMI50上の1層で、実モデル相当の `K=2560`、`M=640`、3位置・各10 Expertを試す。常駐分は待ちなしで計算し、ミス分は別ストリームのDMA完了を確認した後に読む。常駐12・ミス4の混在ケースでスロット番号と出力位置を固定し、ミス枠には交互に異なる重みを転送して出力を照合する。転送完了通知が届く前の読み出しやカーネル終了後の領域再利用を防ぎ、待機は有限にする。判定には1層の経過時間とGPU上の転送・計算が重なった区間を使う。
 
-再現用のソースは [HIP単体ベンチ](../scripts/check-hip-expert-single-kernel-overlap.cpp)。ROCm 7.2.1の開発イメージで `hipcc --offload-arch=gfx906` を使う。転送ストリーム上でExpertごとにsystem-releaseイベントを記録し、完了を確認したCPUがピン留め共有メモリ上の進捗値を更新する。計算側は常駐Expertの行を先に処理し、ミス分の行では対応する進捗値をsystem-scope acquireで読んでから重みにアクセスする。
+再現用のソースは試作コミット `369f8d206` の [HIP単体ベンチ](https://github.com/kamuiun-source/llama.cpp/blob/369f8d20649dc446bf8c844f3baaf1bd7a13daec/fork-docs/scripts/check-hip-expert-single-kernel-overlap.cpp)。ROCm 7.2.1の開発イメージで `hipcc --offload-arch=gfx906` を使う。転送ストリーム上でExpertごとにsystem-releaseイベントを記録し、完了を確認したCPUがピン留め共有メモリ上の進捗値を更新する。計算側は常駐Expertの行を先に処理し、ミス分の行では対応する進捗値をsystem-scope acquireで読んでから重みにアクセスする。
 
 MI50のプロファイラーなしの計測は、直列と並行を各20回実行。1層の発行から完了まで平均998.60→858.86 µs（14.0%短縮）。両条件ともSwiGLU出力19,200個が基準とビット一致した。rocprofの別計測では両条件の対象カーネルは各1起動で、直列のDMAとカーネルの重なりは0 µs、並行では4本のH2Dがカーネル区間と665.92 µs重なった。この区間にはGPU側で転送を待った時間も含まれる。診断起動では160ワークグループすべてが最終通知前に常駐分の計算を始め、120が終えた。比較は同じ試作カーネル同士で、`llama-server` の本番経路や現行融合カーネルに対する速度差は未計測。生ログはGit外の `/tmp/rocm-expert-single-kernel-overlap-poc-20261123/`。
 

@@ -31,6 +31,6 @@ Linux の環境構築は先行着手。Ubuntu 26.04 上の Docker で、既存�
 4. [MI50 内の転送と演算の重複](../rocm/04-mi50-transfer-overlap.md)
 5. [Expert カーネル融合と実行回数の削減](../rocm/05-expert-fusions.md)
 
-フォーク元との差分と、同期経路・転送・カーネルを移植する際の条件は [Vulkan Expert 実装の ROCm 移植調査](../research/linux-rocm-portability.md) を参照。
+フォーク元との差分と、同期経路・転送・カーネルを移植する際の条件は [Vulkan Expert 実装の ROCm 移植調査](../research/reference/linux-rocm-portability.md) を参照。
 
 各GPUで独立に小さな演算を実行し、CPU参照との一致を確認する。続いてホストメモリ経由のGPU間往復転送を確認し、混在推論へ進む。MI50単体のVulkanとHIPの速度比較は、同じソース・モデルまたは演算形状・入力で測る。検証手順と移植の境界は [Linux ROCm 移植メモ](../design/linux-rocm-port.md) を参照。

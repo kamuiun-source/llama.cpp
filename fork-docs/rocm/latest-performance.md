@@ -35,7 +35,7 @@
 
 ### LRU採用後の統合版でONを3回・OFFを1回
 
-統合ビルド `c6fb78eb4` の固定3幅・4K・上限512で、自然生成の5問を同一サーバーのON→OFF→ON→ONで実行。ONは61.95／61.44／63.56 tok/s、合算62.30、OFFは60.68 tok/s。本体検証はON合算31.292、OFF 31.220 ms/回。後半ONの2回に限ると31.137 ms/回で、通常H2DはOFFより約14%少ない7.13 MB/検証。MTP採用率と生成テキストに差がある。全20回答EOS、スワップアウト0。[実行順・通常H2D・出力](../research/rocm-mtp3-scratch-lru.md#採用後の統合版でonを3回offを1回)
+統合ビルド `c6fb78eb4` の固定3幅・4K・上限512で、自然生成の5問を同一サーバーのON→OFF→ON→ONで実行。ONは61.95／61.44／63.56 tok/s、合算62.30、OFFは60.68 tok/s。本体検証はON合算31.292、OFF 31.220 ms/回。後半ONの2回に限ると31.137 ms/回で、通常H2DはOFFより約14%少ない7.13 MB/検証。MTP採用率と生成テキストに差がある。全20回答EOS、スワップアウト0。[実行順・通常H2D・出力](../research/expert/rocm-mtp3-scratch-lru.md#採用後の統合版でonを3回offを1回)
 
 ### D4採用後の統合版で固定5問を1回
 
@@ -51,11 +51,11 @@
 
 生成は合算60.45 tok/s（1,215トークン / 20.099秒）、プリフィルは115.00 tok/s、MTP採用686/1,054。全5問がEOSで終了。第4問のPythonコードは60.00 ms、27.00 ms、55.00%を算出する。第3問には冒頭の「2段階」と本文の3作業の不一致があり、ほかの回答は概ね設問に沿った。
 
-D4の環境変数は `1`。採用設定の非同期広幅プリフィルが有効で、今回の5問では狭幅用のD4経路に入らなかった。広幅の転送・計算とD4の発動ログ0件を確認した。D4が動く条件での速度は[狭幅のON/OFF比較](../research/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)を参照。[今回の設定・全回答・生ログ](/home/t-saka/rocm-iq-mmvq-d4-wide-adopted-20261127/session-batch-01)
+D4の環境変数は `1`。採用設定の非同期広幅プリフィルが有効で、今回の5問では狭幅用のD4経路に入らなかった。広幅の転送・計算とD4の発動ログ0件を確認した。D4が動く条件での速度は[狭幅のON/OFF比較](../research/benchmark/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)を参照。[今回の設定・全回答・生ログ](/home/t-saka/rocm-iq-mmvq-d4-wide-adopted-20261127/session-batch-01)
 
 ### 比較用ブランチで第4問のフラグを起動中に切り替え
 
-`codex/rocm-live-output-flags` の `a85324332` で通常のモデル配置を共通にし、固定3幅の同じサーバーで第4問を19条件回した。すべて同じ146生成IDでEOS。各回のMTP採用は97/98、Pythonコードが計算する値は60.00 ms、27.00 ms、55.00%。開始・終了の全OFFは42.35・62.66 tok/s。採用設定での固定5問は下記の測定を参照。[切り替え方法・19条件の比較](../research/rocm-live-output-flags-20261127.md)
+`codex/rocm-live-output-flags` の `a85324332` で通常のモデル配置を共通にし、固定3幅の同じサーバーで第4問を19条件回した。すべて同じ146生成IDでEOS。各回のMTP採用は97/98、Pythonコードが計算する値は60.00 ms、27.00 ms、55.00%。開始・終了の全OFFは42.35・62.66 tok/s。採用設定での固定5問は下記の測定を参照。[切り替え方法・19条件の比較](../research/benchmark/rocm-live-output-flags-20261127.md)
 
 ### Strataと次層Router読み戻しの統合後に5問を2回
 
@@ -212,20 +212,20 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 
 ## 最新の比較試作
 
-- **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/rocm-mtp3-rtx-ranked-experts.md)
+- **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 
-- **未統合。RTXに1層・2層分の全Expertを常駐。** 試作ブランチ名は `codex/rocm-rtx-expert-layer`（最終 `437ff74cc`）。固定3幅の実測で、現行配置から層0だけを移すと本体31.455→31.086 ms/検証。層2を追加した同一ビルド比較では31.320→31.247 ms/検証、RTX空きVRAMは2,801→1,841 MiB。試作コードは未統合。[選定根拠と計測メモ](../research/rocm-mtp3-rtx-expert-layer.md)
+- **未統合。RTXに1層・2層分の全Expertを常駐。** 試作ブランチ名は `codex/rocm-rtx-expert-layer`（最終 `437ff74cc`）。固定3幅の実測で、現行配置から層0だけを移すと本体31.455→31.086 ms/検証。層2を追加した同一ビルド比較では31.320→31.247 ms/検証、RTX空きVRAMは2,801→1,841 MiB。試作コードは未統合。[選定根拠と計測メモ](../research/expert/rocm-mtp3-rtx-expert-layer.md)
 
-- **未統合。共有RAM入力の直接Q8_1量子化。** 試作ブランチ `codex/rocm-mapped-input-q8`（記録元 `7957a7453`）。固定3幅のリプレイ後半はON平均30.399、OFF 30.277 ms/検証で短縮を確認できなかった。16 BロードとRTX先行量子化も見送り。比較条件、ビット一致、単体計測、Astraによるログ再分析を記録した。[計測メモ](../research/rocm-mtp3-mapped-input-q8.md)
+- **未統合。共有RAM入力の直接Q8_1量子化。** 試作ブランチ `codex/rocm-mapped-input-q8`（記録元 `7957a7453`）。固定3幅のリプレイ後半はON平均30.399、OFF 30.277 ms/検証で短縮を確認できなかった。16 BロードとRTX先行量子化も見送り。比較条件、ビット一致、単体計測、Astraによるログ再分析を記録した。[計測メモ](../research/transfers/rocm-mtp3-mapped-input-q8.md)
 
-- **仮置き枠LRUを同一履歴・候補で比較。** `0f6e96d1b` の固定3幅・4K・上限512でOFF→ON→ON→OFF。各回527検証・MTP採用686/1,054・生成1,215 ID一致。通常H2D 8,129→3,767件、16.41→7.49 GB、本体31.621→30.290 ms/検証、生成62.04→64.75 tok/s。後半の組もONが0.486 ms/検証短い。全20応答EOS、ホストのスワップアウト0。この比較を経て統合版の既定ONに採用。[固定候補比較](../research/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
+- **仮置き枠LRUを同一履歴・候補で比較。** `0f6e96d1b` の固定3幅・4K・上限512でOFF→ON→ON→OFF。各回527検証・MTP採用686/1,054・生成1,215 ID一致。通常H2D 8,129→3,767件、16.41→7.49 GB、本体31.621→30.290 ms/検証、生成62.04→64.75 tok/s。後半の組もONが0.486 ms/検証短い。全20応答EOS、ホストのスワップアウト0。この比較を経て統合版の既定ONに採用。[固定候補比較](../research/expert/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
 
-- **仮置き枠が満杯のときだけLRU。** 試作 `14b35bc29` を固定3幅・4K・上限512でOFF→ON→ON→OFF。通常H2Dは8,469→3,985件、17.08→7.90 GB。検証あたりも7.40→3.62件。本体31.76→31.49 ms/検証、生成59.45→62.84 tok/s、MTP採用60.53→65.61%。自然生成のため候補・生成IDとExpert常駐状態の差を含む。20回答EOS、スワップアウト0。試作時の既定はOFF。[実機比較](../research/rocm-mtp3-scratch-lru.md#固定3幅上限512の実モデル比較)
+- **仮置き枠が満杯のときだけLRU。** 試作 `14b35bc29` を固定3幅・4K・上限512でOFF→ON→ON→OFF。通常H2Dは8,469→3,985件、17.08→7.90 GB。検証あたりも7.40→3.62件。本体31.76→31.49 ms/検証、生成59.45→62.84 tok/s、MTP採用60.53→65.61%。自然生成のため候補・生成IDとExpert常駐状態の差を含む。20回答EOS、スワップアウト0。試作時の既定はOFF。[実機比較](../research/expert/rocm-mtp3-scratch-lru.md#固定3幅上限512の実モデル比較)
 
 `codex/rocm-iq3-strata-reuse` から、IQ3_XXS・IQ2_S Strataと次層Router読み戻しの3施策を採用した。ここでの比較値は試作ブランチで計測した。順位付きTop-10、スロット表圧縮、先読みD2D省略、CPU担当Expertのゼロ枠内積省略のフラグ・条件・数値は、[採用と見送りの一覧](10-decode-pipeline.md#strata再利用ブランチの採用と計測結果)を参照。
 
-- **固定3幅のcatch-up＋第1候補の統合（通常起動ON）。** `codex/rocm-mtp3-catchup-first-draft` の `4336cdca7`。会話KV再利用、生成上限512、4K、device-pending有効の5問を同一サーバーでON/OFF各2回。生成57.55→60.20 tok/s（+4.6%）、ドラフト＋catch-up 6.03→5.20 ms/検証、MTP採用1,459/2,324→1,395/2,194。第5問は4回とも自然なEOSで、2K・上限128の試行で起きた43トークンの途中EOSは再現しなかった。以前の診断では両候補棄却後と第1候補だけ採用した場合のドラフトKV末尾を照合した。[手法・計測・出力](../research/mtp3-efficiency-20261125.md#固定3幅でのcatch-up統合の追加調査)
-  統合後の採用設定で5問を1回再計測し、全5問合算58.61 tok/s、第2〜5問合算61.36 tok/s。ドラフト＋catch-upは5.43 ms/検証。全5問が自然に完結し、スワップアウト0。[統合後の確認](../research/mtp3-efficiency-20261125.md#統合後の通常起動確認)
+- **固定3幅のcatch-up＋第1候補の統合（通常起動ON）。** `codex/rocm-mtp3-catchup-first-draft` の `4336cdca7`。会話KV再利用、生成上限512、4K、device-pending有効の5問を同一サーバーでON/OFF各2回。生成57.55→60.20 tok/s（+4.6%）、ドラフト＋catch-up 6.03→5.20 ms/検証、MTP採用1,459/2,324→1,395/2,194。第5問は4回とも自然なEOSで、2K・上限128の試行で起きた43トークンの途中EOSは再現しなかった。以前の診断では両候補棄却後と第1候補だけ採用した場合のドラフトKV末尾を照合した。[手法・計測・出力](../research/mtp/mtp3-efficiency-20261125.md#固定3幅でのcatch-up統合の追加調査)
+  統合後の採用設定で5問を1回再計測し、全5問合算58.61 tok/s、第2〜5問合算61.36 tok/s。ドラフト＋catch-upは5.43 ms/検証。全5問が自然に完結し、スワップアウト0。[統合後の確認](../research/mtp/mtp3-efficiency-20261125.md#統合後の通常起動確認)
 - **MI50→RTXの戻りイベント（不採用、既定OFF）。** 試作ブランチ `codex/rocm-return-ready-event` の修正版 `332bb26fe`。詳細ログ付きでON・OFF各2回。Expert転送待ちが近かったOFF 2回とON 2回目では、戻り待ち8.922→8.859 ms/検証、イベント発行0.048 msを含めると8.907 ms。本体検証32.783→33.499 ms、生成60.15→57.09 tok/s。試作の計測結果は通常実行の基準値とは分けて記録する。[詳細計測](https://github.com/kamuiun-source/llama.cpp/blob/41f275d38/fork-docs/rocm/10-decode-pipeline.md#戻りイベントの詳細ログによるonoff各2回の再計測)
 
 ## 更新方法

@@ -40,7 +40,7 @@ IQ2_S Strataは既存の符号復号とQ8_1入力共有を使い、同型のLDS�
 
 統合版のJSONLは設定切替・リクエスト境界・メモリ統計を記録する。応答JSONにある第1問16トークン目の `106806` / `159212` の分岐はcatch-upのON同士・OFF同士で再現した。原因の切り分けは同じ接頭辞でCPU Expertだけ変更し、競合する2語の本体logit、実際のExpert計算先、必要ならプリフィルのグループ幅を照合する。通常の `CATCHUP_FIRST_DRAFT=on` は維持。[同一ビルド再実行](../rocm/latest-performance.md#同じ統合ビルドの再実行) · [catch-up統合OFF](../rocm/latest-performance.md#同じ統合ビルドでcatch-up統合をoff)
 
-`codex/rocm-integrated-test` に取り込んだ `codex/rocm-live-output-flags` の切り替え機構では、モデルの配置を共通にし、`LLAMA_GPU_OUTPUT_MODE_FILE` と `LLAMA_EXPERT_OUTPUT_MODE_FILE` でGPUカーネル、次層先読み、HIPプリフィル、仮置き枠LRUを待機中に切り替えられる。既存のCPU Expert、Strata、Router読み戻し、catch-upのモードファイルも併用できる。[切り替え手順と第4問の比較](../research/rocm-live-output-flags-20261127.md)
+`codex/rocm-integrated-test` に取り込んだ `codex/rocm-live-output-flags` の切り替え機構では、モデルの配置を共通にし、`LLAMA_GPU_OUTPUT_MODE_FILE` と `LLAMA_EXPERT_OUTPUT_MODE_FILE` でGPUカーネル、次層先読み、HIPプリフィル、仮置き枠LRUを待機中に切り替えられる。既存のCPU Expert、Strata、Router読み戻し、catch-upのモードファイルも併用できる。[切り替え手順と第4問の比較](../research/benchmark/rocm-live-output-flags-20261127.md)
 
 ### MTP固定3幅の機能単体比較
 
@@ -56,7 +56,7 @@ IQ2_SのLDSは独立した試験設定。`GGML_HIP_GFX906_IQ2_S_LDS_PREFETCH=1` 
 
 `GGML_HIP_GFX906_IQ4_NL_DOWN_COMPACT_DECODE=1` はgfx906・実3位置・2行のIQ4_NL downの復号セレクタ短縮。統合ブランチの通常起動で採用する。個別比較では `0` を指定する。[単体計測](../rocm/10-decode-pipeline.md#iq4_nl-downの復号セレクタを短縮する試作)、[固定5問の再比較](../rocm/10-decode-pipeline.md#復号短縮だけをonoffonoffで再比較)
 
-`GGML_HIP_GFX906_IQ_MMVQ_D4_ACTIVATION=1` はgfx906のIQ2_S・IQ3_XXSのgate/upのうち、狭幅プリフィル（1〜2トークン）で採用する。個別比較では起動時に `0`、または `LLAMA_GPU_OUTPUT_MODE_FILE` の該当キーに `off` を指定する。`GGML_HIP_GFX906_IQ_MMVQ_PRESERVE_FRACTION` は未設定（OFF）。[固定5問の比較](../research/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)
+`GGML_HIP_GFX906_IQ_MMVQ_D4_ACTIVATION=1` はgfx906のIQ2_S・IQ3_XXSのgate/upのうち、狭幅プリフィル（1〜2トークン）で採用する。個別比較では起動時に `0`、または `LLAMA_GPU_OUTPUT_MODE_FILE` の該当キーに `off` を指定する。`GGML_HIP_GFX906_IQ_MMVQ_PRESERVE_FRACTION` は未設定（OFF）。[固定5問の比較](../research/benchmark/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)
 
 RTXの固定3位置・Q8_0 HC down Split-Kは通常起動でOFF（未設定または `0`）。比較時は `GGML_CUDA_HC_DOWN_SPLIT_K=1` で有効化する。4分割した部分和のFP32加算順が変わり、丸め差で温度0でも出力文言・MTP採用数が変動し得る。[新しい5問の実測](../rocm/10-decode-pipeline.md#新しい独立5問でsplit-kを再比較)
 
@@ -99,7 +99,7 @@ Auto専用の採用済み改善は `GGML_SCHED_MTP_AUTO_RESET_SHARED_PLAN=1`、`
 
 通常はヒット待ち、後発行、スコアフィルター、必要転送後のホスト同期省略、詳細計測の各フラグを未設定にする。GPU間のストリーム通知は単体試験として記録している。[先読み併用時の計測](../rocm/09-single-bank-mtp3.md#非同期プリフィルと非同期昇格の併用) · [GPU間通知の単体試験](../rocm/10-decode-pipeline.md#mi50からrtxへのストリーム通知の単体試験)
 
-仮置き枠LRUは、単一バンク・固定3幅・動的常駐・直接tuple DMAの対象経路で既定ON。比較時は `LLAMA_EXPERT_OUTPUT_MODE_FILE` に `SCRATCH_LRU=off` を指定する。 `SCRATCH_LRU=on` または記載省略でON。[固定リプレイの計測](../research/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
+仮置き枠LRUは、単一バンク・固定3幅・動的常駐・直接tuple DMAの対象経路で既定ON。比較時は `LLAMA_EXPERT_OUTPUT_MODE_FILE` に `SCRATCH_LRU=off` を指定する。 `SCRATCH_LRU=on` または記載省略でON。[固定リプレイの計測](../research/expert/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
 
 ### 次層Expert先読みの比較フラグ
 
@@ -127,4 +127,4 @@ Auto専用の採用済み改善は `GGML_SCHED_MTP_AUTO_RESET_SHARED_PLAN=1`、`
 | `LLAMA_MTP_FIXED3_DEVICE_PENDING` | `1` | 上記の前提。直前の確定位置の隠れ状態をRTX上で受け渡す。ON/OFF比較でも両方を `1` に揃える。 |
 | `LLAMA_MTP_CATCHUP_FIRST_DRAFT_DIAGNOSTICS` | 未設定 | `1` で検証後のドラフトKV位置と一時行の削除位置を出す。 |
 
-会話のKVを再利用した上限512の比較では、生成57.55→60.20 tok/s、第5問は全4回で自然に完結した。バッチ形状に伴う演算順序や丸めの違いは出力差の候補。出力が分かれた位置のlogitは比較しておらず、原因は未確定。前回の途中EOSも再現しなかった。[通常起動](../rocm/10-decode-pipeline.md#mtpのcatch-upと第1候補をまとめる設定) · [比較結果](../research/mtp3-efficiency-20261125.md#会話kvを維持した512トークン上限の再計測)
+会話のKVを再利用した上限512の比較では、生成57.55→60.20 tok/s、第5問は全4回で自然に完結した。バッチ形状に伴う演算順序や丸めの違いは出力差の候補。出力が分かれた位置のlogitは比較しておらず、原因は未確定。前回の途中EOSも再現しなかった。[通常起動](../rocm/10-decode-pipeline.md#mtpのcatch-upと第1候補をまとめる設定) · [比較結果](../research/mtp/mtp3-efficiency-20261125.md#会話kvを維持した512トークン上限の再計測)

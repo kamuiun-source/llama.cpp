@@ -1,8 +1,8 @@
 # 固定3幅の出力比較と起動中のフラグ切り替え
 
-`codex/rocm-integrated-test` の `c301381e5` から `codex/rocm-live-output-flags` を作成。対象は[出力の揺れを調べたときの設定](../teams/runtime-flags.md#出力の揺れを調べるon設定)。モデル読み込み時のRTX・MI50・RAMの配置、直接tuple DMAと動的常駐など、固定3幅に必要な基盤は共通とする。
+`codex/rocm-integrated-test` の `c301381e5` から `codex/rocm-live-output-flags` を作成。対象は[出力の揺れを調べたときの設定](../../teams/runtime-flags.md#出力の揺れを調べるon設定)。モデル読み込み時のRTX・MI50・RAMの配置、直接tuple DMAと動的常駐など、固定3幅に必要な基盤は共通とする。
 
-[固定5問の第4問](dialogue-benchmark-prompts.md#4-コード生成)だけを、毎回新規会話にして同じサーバーへ送る。4K・生成上限512・温度0・seed 1234。各リクエスト前にスロットを消去し、会話KVとRAMプロンプトキャッシュの再利用を無効にする。Pythonコードが計算する60 ms、27 ms、55%と、日本語の説明文に書かれた値を別々に確認する。本文・生成ID・MTP採用数・処理の発動を記録する。
+[固定5問の第4問](../dialogue-benchmark-prompts.md#4-コード生成)だけを、毎回新規会話にして同じサーバーへ送る。4K・生成上限512・温度0・seed 1234。各リクエスト前にスロットを消去し、会話KVとRAMプロンプトキャッシュの再利用を無効にする。Pythonコードが計算する60 ms、27 ms、55%と、日本語の説明文に書かれた値を別々に確認する。本文・生成ID・MTP採用数・処理の発動を記録する。
 
 ## 比較条件
 
@@ -26,7 +26,7 @@
 
 - `LLAMA_GPU_OUTPUT_MODE_FILE` はGPUカーネルの既存の環境変数名をキーとし、1行に1つ `名前=on` または `名前=off` を書く。未記載の項目は起動時の設定に従う。
 - `LLAMA_EXPERT_OUTPUT_MODE_FILE` には `NEXT_ROUTER_PREFETCH`、`HIP_PREFILL`、`SCRATCH_LRU` を `on/off` で指定できる。Docker起動時にファイルのパスを渡す。 `SCRATCH_LRU` の省略時はON。LRUだけの変更ではプロンプトキャッシュを消去しない。
-- CPU Expert、catch-up＋第1候補、IQ2_S・IQ3_XXS Strata、次層Router ID読み戻しは[既存のモードファイル](../teams/runtime-flags.md#linux-rocm固定3幅の採用設定)で切り替える。
+- CPU Expert、catch-up＋第1候補、IQ2_S・IQ3_XXS Strata、次層Router ID読み戻しは[既存のモードファイル](../../teams/runtime-flags.md#linux-rocm固定3幅の採用設定)で切り替える。
 
 Dockerには個別ファイルの代わりにモードファイルを置くディレクトリをマウントする。待機中にファイルを同じディレクトリ内の一時ファイルから置き換え、次のリクエストで反映する。今回追加したモードを切り替えると、以前の設定で計算したプロンプトを再利用しないよう、対象・ドラフトのKVとサーバーのプロンプトキャッシュを消去する。モデルの配置と重みはそのまま使う。
 
@@ -175,7 +175,7 @@ ONでは161・185トークン目の自然選択の1位が変わった。最初�
 
 ### 公開実装と論文から見た数値差の縮め方
 
-1. **同じExpert入力に同じ量子化・丸めを使う。** vLLMのDeepSeek-V4-Flashの検証では、異なるExpert入力配置に同じ量子化規則、行ごとに同じ累積、SwiGLU積の後に一度だけ丸める処理を適用した。このフォークでは狭幅Q8_1のスケール格納がFP16、広幅MMQのIQ2_S・IQ3_XXS向けD4がFP32で、量子値の計算式も狭幅は除算、広幅は逆数乗算。まず実モデルから同じ活性・Expert ID・重みを採り、量子化されたint8とスケールの差、gate/up出力の差を別々に測る。差が確認できれば、IQ型を限定して共通の量子化を試し、整数内積の小数部保持の有無も別々に評価する。[vLLMのExpert GEMM検証](https://github.com/vllm-project/vllm-project.github.io/blob/main/_posts/2026-10-14-train-inference-consistency.md#44-expert-gemm-two-layouts-same-row-result) · [狭幅の量子化](../../ggml/src/ggml-cuda/quantize.cuh#L14) · [広幅の量子化](../../ggml/src/ggml-cuda/quantize.cu#L488)
+1. **同じExpert入力に同じ量子化・丸めを使う。** vLLMのDeepSeek-V4-Flashの検証では、異なるExpert入力配置に同じ量子化規則、行ごとに同じ累積、SwiGLU積の後に一度だけ丸める処理を適用した。このフォークでは狭幅Q8_1のスケール格納がFP16、広幅MMQのIQ2_S・IQ3_XXS向けD4がFP32で、量子値の計算式も狭幅は除算、広幅は逆数乗算。まず実モデルから同じ活性・Expert ID・重みを採り、量子化されたint8とスケールの差、gate/up出力の差を別々に測る。差が確認できれば、IQ型を限定して共通の量子化を試し、整数内積の小数部保持の有無も別々に評価する。[vLLMのExpert GEMM検証](https://github.com/vllm-project/vllm-project.github.io/blob/main/_posts/2026-10-14-train-inference-consistency.md#44-expert-gemm-two-layouts-same-row-result) · [狭幅の量子化](../../../ggml/src/ggml-cuda/quantize.cuh#L14) · [広幅の量子化](../../../ggml/src/ggml-cuda/quantize.cu#L488)
 2. **並列化の形状と加算順を切り離す。** Thinking Machines Labの公開カーネルやSGLangでは、バッチやプリフィル分割が変わっても演算の分割境界を固定する。Detentは数値を変える選択だけを固定する。今回なら同じK分割とFP32の加算順でExpert出力を作り、トークン方向の並列度を変えられるかを調べる。GGUF系のAxonは公開資料で、整数ブロック内積とFP32加算順を共通にするCUDA実装を記録している。CPU Expertにも展開する場合は入力Q8形式とExpert出力の合流順まで揃える必要がある。[Thinking Machines Labの実装](https://github.com/thinking-machines-lab/batch_invariant_ops) · [SGLangの実装解説](https://www.lmsys.org/blog/2025-09-22-sglang-deterministic/) · [Detent](https://arxiv.org/abs/2611.10611) · [Axonの設計メモ](https://github.com/HaseebKhalid1507/Axon/blob/main/docs/research/research-determinism.md)
 3. **高精度の参照計算を使って最初の差を探す。** LayerCastは低精度で保持した重みをFP32演算に使い、推論のばらつきを抑えた。このフォークでは全層の演算を差し替える前に、少数のExpert行のFP32参照と、RTX側のSSM畳み込み出力、Router順位を比較する。Expertに渡る時点ですでに入力が異なる場合は、同じ活性を与えたExpert単体の結果と、モデル全体のlogitを分けて判断する。[LayerCastの論文](https://proceedings.neurips.cc/paper_files/paper/2025/hash/f80094a824ba5912d4a2de169c404a40-Abstract-Conference.html) · [公開コード](https://github.com/nanomaoli/llm_reproducibility)
 
@@ -206,7 +206,7 @@ MI50のIQ2_SとIQ3_XXSで、同じFP32活性、量子化済み重み、Expert ID
 
 ### D4試作をOFFとONにした計算20問
 
-[問題と正答](numeric-accuracy-prompts-ja.json)の20問を、同じモデル・固定3幅・狭幅プリフィルの同じサーバーで各1回送った。D4をOFFで20問、ONに切り替えて20問。整数除算の小数部を保持するフラグと他の比較フラグは両方でOFF。問題ごとにスロットを消去し、会話KV再利用0、温度0、seed 1234、生成上限64。数値のみを質問順で求め、単位表記と小数末尾のゼロの違いは採点から除いた。40応答すべてEOS。ONでIQ2_S・IQ3_XXSとも1・2トークンでのD4起動を確認した。
+[問題と正答](../numeric-accuracy-prompts-ja.json)の20問を、同じモデル・固定3幅・狭幅プリフィルの同じサーバーで各1回送った。D4をOFFで20問、ONに切り替えて20問。整数除算の小数部を保持するフラグと他の比較フラグは両方でOFF。問題ごとにスロットを消去し、会話KV再利用0、温度0、seed 1234、生成上限64。数値のみを質問順で求め、単位表記と小数末尾のゼロの違いは採点から除いた。40応答すべてEOS。ONでIQ2_S・IQ3_XXSとも1・2トークンでのD4起動を確認した。
 
 OFFとONはともに **14/20問正解**。誤った6問は同じで、18問は生成ID列まで一致した。差が出たのは平均・改善率と人数比による分量換算。分量換算は数値が同じで単位の有無だけが変わった。平均・改善率は両方誤答だった。
 
@@ -246,4 +246,4 @@ OFFとONはともに **14/20問正解**。誤った6問は同じで、18問は�
 
 通常の非同期広幅プリフィルでは、`use_wide_prefill` がtrueの場合にD4用の狭幅マーカーは設定されない。通常設定の速度計測として狭幅の値は使わない。[完走した4回と生ログ](/home/t-saka/rocm-iq-mmvq-d4-adopted-speed-20261127-repeat/session-batch-01)
 
-2026-11-27、単体の狭幅・広幅間の数値差が縮まり、固定5問で明瞭な速度低下がなかったため、`codex/rocm-integrated-test` の[固定3幅の起動設定](../rocm/10-decode-pipeline.md#単一バンク固定3幅の採用設定)にD4を追加した。適用対象は狭幅プリフィルのみ。非同期広幅プリフィルは有効のまま、小数部保持はOFFとする。実モデルでは出力文言や数値が変わり得る。計算20問では同梱版を含む3条件で誤答した6問が共通だった。
+2026-11-27、単体の狭幅・広幅間の数値差が縮まり、固定5問で明瞭な速度低下がなかったため、`codex/rocm-integrated-test` の[固定3幅の起動設定](../../rocm/10-decode-pipeline.md#単一バンク固定3幅の採用設定)にD4を追加した。適用対象は狭幅プリフィルのみ。非同期広幅プリフィルは有効のまま、小数部保持はOFFとする。実モデルでは出力文言や数値が変わり得る。計算20問では同梱版を含む3条件で誤答した6問が共通だった。

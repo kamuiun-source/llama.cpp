@@ -1,13 +1,13 @@
 # ROCmプリフィルの公開実装調査
 
-対象は統合版 `ae0f4e639`、RTX 4070 Ti＋MI50、Qwen3.8 Flash Next UD-IQ3_XXS、非同期プリフィル幅2,048、単一バンク固定MTP 3幅。8,173入力の2,048→3,072幅では、Expertアップロード47.26→38.67 GB、計算チャンク10,653→10,503、プリフィル23.239→22.827秒。数値は各1回で、転送の削減量から露出待ちの長さは判定できない。[8K実測](../rocm/11-prefill-width.md#約8k入力での2048幅と3072幅2026-11-29) · [2,048幅のログ](/home/t-saka/rocm-prefill-8k-width-20261129/retry-after-marker/capacity-2048/server.log:691)
+対象は統合版 `ae0f4e639`、RTX 4070 Ti＋MI50、Qwen3.8 Flash Next UD-IQ3_XXS、非同期プリフィル幅2,048、単一バンク固定MTP 3幅。8,173入力の2,048→3,072幅では、Expertアップロード47.26→38.67 GB、計算チャンク10,653→10,503、プリフィル23.239→22.827秒。数値は各1回で、転送の削減量から露出待ちの長さは判定できない。[8K実測](../../rocm/11-prefill-width.md#約8k入力での2048幅と3072幅2026-11-29) · [2,048幅のログ](/home/t-saka/rocm-prefill-8k-width-20261129/retry-after-marker/capacity-2048/server.log:691)
 
 ## 現行経路
 
 - Router IDをホストでExpertごとに集めて、常駐分を計算し、未常駐分は10枠ずつ交互に転送する。各グループを最大512 **Expertレーン**に分ける。外側の2,048は入力トークン数で、固定MTP 3幅と内側の512レーン上限は独立している。
 - `compact_chunk()` はチャンクごとにggmlの小グラフを作成する。入力行を集め、`MUL_MAT_ID`、SwiGLU、down、`SET_ROWS` を実行する。実行後は両分岐でMI50ストリームを同期する。ワークスペースのGPUバッファは再利用済み。Q8_1への変換とExpert別タイル表もMMQ側にある。
 - 既存のMMQには、1トークンを複数Expertへ渡すときに一度だけ量子化する分岐がある。compact prefillは事前にF32の入力をExpertレーン単位で集め、`mm_ids` の各行を1 Expertにするため、このMMQ内の入力共有条件は満たさない。再利用するなら、元のトークン行と各レーンをつなぐ対応表を用い、広幅MMQと同じQ8_1配置・丸めを維持する。
-- 一般のMMQ gate/up＋GLU融合にはNVIDIAのMMAに依存する条件がある。MI50の広幅SwiGLUやdown量子化の短縮は、固定3幅で採用した融合とは別に評価する。[compact経路](../../src/llama-moe-cache.cpp#L1867) · [同期](../../ggml/src/ggml-backend.cpp#L805) · [MMQの量子化](../../ggml/src/ggml-cuda/mmq.cu#L330) · [MMQ融合の対応条件](../../ggml/src/ggml-cuda/ggml-cuda.cu#L2462)
+- 一般のMMQ gate/up＋GLU融合にはNVIDIAのMMAに依存する条件がある。MI50の広幅SwiGLUやdown量子化の短縮は、固定3幅で採用した融合とは別に評価する。[compact経路](../../../src/llama-moe-cache.cpp#L1867) · [同期](../../../ggml/src/ggml-backend.cpp#L805) · [MMQの量子化](../../../ggml/src/ggml-cuda/mmq.cu#L330) · [MMQ融合の対応条件](../../../ggml/src/ggml-cuda/ggml-cuda.cu#L2462)
 
 ## 公開実装との対応
 

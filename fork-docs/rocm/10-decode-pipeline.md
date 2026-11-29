@@ -245,7 +245,7 @@ ROCm統合版の通常起動では、非同期プリフィル幅を2,048にす�
 
 次層先読みを有効にすると、共有8枠、ヒット分のイベント待ち、現在層の投入後の先読み発行、実ミス優先が適用される。通常起動では `LLAMA_EXPERT_HIP_NEXT_ROUTER_HIT_WAIT`、`LLAMA_EXPERT_HIP_NEXT_ROUTER_PREFETCH_AFTER_SUBMIT`、`LLAMA_EXPERT_HIP_NEXT_ROUTER_SCORE_FILTER` を未設定にする。必要転送後のホスト同期省略 `LLAMA_EXPERT_HIP_MTP3_ASYNC_DEMAND` と詳細ログ `LLAMA_EXPERT_HIP_MTP3_DEMAND_TRACE` も未設定にする。[採用設定と比較フラグ](../teams/runtime-flags.md#rocm統合ブランチの固定3幅)
 
-仮置き枠が満杯のときのLRUを、単一バンク・固定3幅・動的常駐・直接tuple DMAの通常起動で有効にする。従来のDocker起動設定で自動適用される。比較時は起動時に `LLAMA_EXPERT_OUTPUT_MODE_FILE` を指定し、待機中にファイルの `SCRATCH_LRU=off` を設定する。 `SCRATCH_LRU=on` または行の省略で既定動作に戻る。[採用の根拠となった固定リプレイ](../research/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
+仮置き枠が満杯のときのLRUを、単一バンク・固定3幅・動的常駐・直接tuple DMAの通常起動で有効にする。従来のDocker起動設定で自動適用される。比較時は起動時に `LLAMA_EXPERT_OUTPUT_MODE_FILE` を指定し、待機中にファイルの `SCRATCH_LRU=off` を設定する。 `SCRATCH_LRU=on` または行の省略で既定動作に戻る。[採用の根拠となった固定リプレイ](../research/expert/rocm-mtp3-scratch-lru.md#5問の履歴とmtp候補を固定した比較)
 
 直接DMAは、ROCmの単一バンク・固定3幅と `--load-mode none` で検証した。既存の `LLAMA_EXPERT_HIP_MTP3_DIRECT_RAM` は未設定または `0` にする。連続配置はモデル読み込み時に決まるため、切り替えるときはサーバーを起動し直す。計測用のExpertミス集計と詳細トレースは通常起動に含めない。
 
@@ -261,7 +261,7 @@ RTXのQ8_0 HC down Split-Kは通常起動でOFF。環境変数は未設定また
 
 MI50の固定3幅では、符号復号、IQ2_SのQ8_1共有、IQ3_XXSのLDS先読み・出力4行、IQ4_NL downの復号短縮を有効にする。IQ2_SはLDSなし・2行を使う。Expert初期配置の比較では、これらの設定と直接DMAを共通にする。
 
-D4活性量子化は、gfx906でQwen3.8 Flash NextのIQ2_S・IQ3_XXSのgate/upが狭幅プリフィル（1〜2トークン）を通るときに適用する。非同期広幅プリフィルは引き続き有効で、固定3幅の生成・検証経路も従来どおり。整数内積の小数部保持 `GGML_HIP_GFX906_IQ_MMVQ_PRESERVE_FRACTION` は未設定（OFF）。D4だけ比較するときは、サーバー待機中に `LLAMA_GPU_OUTPUT_MODE_FILE` が指すファイルで `GGML_HIP_GFX906_IQ_MMVQ_D4_ACTIVATION=off` を指定できる。[計測と採用判断](../research/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)
+D4活性量子化は、gfx906でQwen3.8 Flash NextのIQ2_S・IQ3_XXSのgate/upが狭幅プリフィル（1〜2トークン）を通るときに適用する。非同期広幅プリフィルは引き続き有効で、固定3幅の生成・検証経路も従来どおり。整数内積の小数部保持 `GGML_HIP_GFX906_IQ_MMVQ_PRESERVE_FRACTION` は未設定（OFF）。D4だけ比較するときは、サーバー待機中に `LLAMA_GPU_OUTPUT_MODE_FILE` が指すファイルで `GGML_HIP_GFX906_IQ_MMVQ_D4_ACTIVATION=off` を指定できる。[計測と採用判断](../research/benchmark/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)
 
 2026-11-26にpacked ExpertのCPU並列計算と量子化共有を取り込んだ。固定3幅の通常起動では、ホストでモードファイルを用意する。
 
@@ -297,7 +297,7 @@ printf '%s\n' 'IQ3_STRATA=on' > "$iq3_strata_mode_dir/mode"
   -e LLAMA_HIP_GFX906_IQ3_STRATA_MODE_FILE=/iq3-strata-mode/mode \
 ```
 
-CPU Expert自動配分と既存のIQ3_XXS LDS設定を併用する。Strataの対象外の形状と、モードをOFFにしたときは従来の経路を使う。比較時は待機中にモードを `IQ3_STRATA=off` に更新する。環境変数を省略した場合のコード既定はOFF。**実モデルのON/OFF比較では生成ID・回答の文面・MTP採用数に差が出た。** [実モデルの計測](../research/rocm-iq3-strata-reuse-20261126.md#実モデルでの比較)
+CPU Expert自動配分と既存のIQ3_XXS LDS設定を併用する。Strataの対象外の形状と、モードをOFFにしたときは従来の経路を使う。比較時は待機中にモードを `IQ3_STRATA=off` に更新する。環境変数を省略した場合のコード既定はOFF。**実モデルのON/OFF比較では生成ID・回答の文面・MTP採用数に差が出た。** [実モデルの計測](../research/expert/rocm-iq3-strata-reuse-20261126.md#実モデルでの比較)
 
 ##### MI50のIQ2_SでStrata方式を有効にする
 
@@ -316,7 +316,7 @@ printf '%s\n' 'IQ2_STRATA=on' > "$iq2_strata_mode_dir/mode"
   -e LLAMA_HIP_GFX906_IQ2_STRATA_MODE_FILE=/iq2-strata-mode/mode \
 ```
 
-IQ2_Sだけ比較するときはサーバー待機中に `IQ2_STRATA=off` に更新する。モードファイル未指定時のコード既定はOFF。観測した3回の合算は、過去のIQ3_XXSのみONの58.91 tok/sに対して59.95 tok/sだった。生成ID・回答文・MTP採用数には差があった。[IQ2_Sの実モデル計測](../research/rocm-iq3-strata-reuse-20261126.md#iq2_sの実モデルでのon計測)
+IQ2_Sだけ比較するときはサーバー待機中に `IQ2_STRATA=off` に更新する。モードファイル未指定時のコード既定はOFF。観測した3回の合算は、過去のIQ3_XXSのみONの58.91 tok/sに対して59.95 tok/sだった。生成ID・回答文・MTP採用数には差があった。[IQ2_Sの実モデル計測](../research/expert/rocm-iq3-strata-reuse-20261126.md#iq2_sの実モデルでのon計測)
 
 ##### MTPのcatch-upと第1候補をまとめる設定
 
@@ -766,7 +766,7 @@ Qwen4expの固定3幅では、現層のFFN入力に次層Routerの重みを掛�
 | 先読みヒット時のD2D省略 | `LLAMA_EXPERT_HIP_MTP3_PREFETCH_IN_PLACE_MODE_FILE` / `PREFETCH_IN_PLACE=on` | 見送り。13,859件・26.29 GiBのGPU内コピーを省いた。生成61.38→61.70 tok/s、追加VRAM 188.93 MiB。 |
 | CPU担当Expertのゼロ枠内積省略 | `GGML_HIP_MTP3_SKIP_CPU_ZERO_MODE_FILE` / `SKIP_CPU_ZERO=on` | 見送り。生成61.97→61.99 tok/s、トレースではGPUカーネル合計10.309→10.436 ms/検証、CPU合流待ち0.133→0.171 ms/検証。 |
 
-表の「見送り」のフラグは試作ブランチの再現用。完了待ち後回しの4条件比較に使った `LLAMA_EXPERT_HIP_MTP3_NEXT_ROUTER_DEFER_MODE_FILE`（`NEXT_ROUTER_DEFER=on/off`）は採用時に `NEXT_ROUTER_READBACK` へまとめた。下の各節は試作時の経路と計測を記録する。IQ3_XXS・IQ2_Sの単体条件と実モデルの出力・速度は[Strata比較メモ](../research/rocm-iq3-strata-reuse-20261126.md)を参照。
+表の「見送り」のフラグは試作ブランチの再現用。完了待ち後回しの4条件比較に使った `LLAMA_EXPERT_HIP_MTP3_NEXT_ROUTER_DEFER_MODE_FILE`（`NEXT_ROUTER_DEFER=on/off`）は採用時に `NEXT_ROUTER_READBACK` へまとめた。下の各節は試作時の経路と計測を記録する。IQ3_XXS・IQ2_Sの単体条件と実モデルの出力・速度は[Strata比較メモ](../research/expert/rocm-iq3-strata-reuse-20261126.md)を参照。
 
 統合版 `c3c0f3c7f` のCUDA/HIP増分ビルドと、採用3項目をONにした第1問の動作確認は終了コード0。固定3幅の実モデルで生成上限の64トークンまで実行し、IQ2_SとIQ3_XXSのStrataカーネル両方を確認した。次層Routerの読み戻しはウォームアップ込み1,504件が後回し経路で完了し、期限切れとフォールバックは0。これは適用経路の確認で、固定5問の速度と品質評価には上記の元ブランチの比較を使う。[統合版の動作ログ](/home/t-saka/rocm-integrated-adopted-only-smoke-20261127/session-batch-01)
 

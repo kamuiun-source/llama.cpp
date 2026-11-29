@@ -12,13 +12,13 @@
 | MI50 内でアップロードと演算を並行化 | Vulkan のバッファ割り当て、転送サブミット、slot map 遅延、書き戻し完了処理に依存。広幅 prefill も専用アップロードフックを使う。 | HIP の転送ストリームと同一ランタイムのイベントで再設計できる。転送元・転送先の寿命と完了順序を維持する。上書きは先行計算と書き戻しが完了してから行い、完了確認後にスロットの所有権を確定する。実機の転送・演算重複は計測が必要。 |
 | gate/up＋SwiGLU、Router 重み付き reduce、サブミット集約 | Vulkan の GLSL とグラフ照合、コマンド記録を使用。 | 正確性を確認した後、差が大きい処理だけ HIP の既存の量子化カーネルとグラフ融合に合わせて実装する。重み付き逐次加算は順序を維持し、固定2幅と現行の固定3幅を個別に検証する。 |
 
-ソースの確認箇所は [モデル側の GPU 選択](../../src/llama-model.cpp#L1794)、[配置の制約](../../src/llama-expert-placement.cpp#L61)、[転送・昇格フック](../../src/llama-moe-cache.cpp#L749)、[Vulkan 用 scheduler 判定](../../ggml/src/ggml-backend.cpp#L2336)、[HIP と共有される MUL_MAT_ID](../../ggml/src/ggml-cuda/ggml-cuda.cu#L2564)、[IQ2_S / IQ3_XXS の MMVQ 分岐](../../ggml/src/ggml-cuda/mmvq.cu#L1448)、[Vulkan の融合](../../ggml/src/ggml-vulkan/ggml-vulkan.cpp#L13463)。
+ソースの確認箇所は [モデル側の GPU 選択](../../../src/llama-model.cpp#L1794)、[配置の制約](../../../src/llama-expert-placement.cpp#L61)、[転送・昇格フック](../../../src/llama-moe-cache.cpp#L749)、[Vulkan 用 scheduler 判定](../../../ggml/src/ggml-backend.cpp#L2336)、[HIP と共有される MUL_MAT_ID](../../../ggml/src/ggml-cuda/ggml-cuda.cu#L2564)、[IQ2_S / IQ3_XXS の MMVQ 分岐](../../../ggml/src/ggml-cuda/mmvq.cu#L1448)、[Vulkan の融合](../../../ggml/src/ggml-vulkan/ggml-vulkan.cpp#L13463)。
 
 ## CUDA/HIP 共存時の境界
 
 CUDA と HIP のプラグインは共有ソース上で同じ GUID を返すため、`ggml_backend_is_cuda()` の結果だけではランタイムを区別できない。現行の直接コピーはさらにバッファが自分のプラグインのものかを照合し、異種バッファを拒否した場合は ggml の同期ホストコピーに落ちる。一方、既存のイベント待ちは相手イベントのランタイムを照合せずコンテキストをキャストする。移植経路で CUDA イベントを HIP に、またその逆に渡さない。最初は転送元の完了をホストで待ってから転送先に投入する。両ランタイムへの同一ホスト領域の登録と VRAM 間 P2P は実機で確認する項目として扱う。
 
-[GUID とバックエンド判定](../../ggml/src/ggml-cuda/ggml-cuda.cu#L6416) · [バッファ型の照合](../../ggml/src/ggml-cuda/ggml-cuda.cu#L988) · [イベント待ち](../../ggml/src/ggml-cuda/ggml-cuda.cu#L5982) · [同期ホストコピー](../../ggml/src/ggml-backend.cpp#L869) · [HIP の非同期転送とイベント](https://rocm.docs.amd.com/projects/HIP/en/docs-7.2.0/how-to/hip_runtime_api/asynchronous.html)
+[GUID とバックエンド判定](../../../ggml/src/ggml-cuda/ggml-cuda.cu#L6416) · [バッファ型の照合](../../../ggml/src/ggml-cuda/ggml-cuda.cu#L988) · [イベント待ち](../../../ggml/src/ggml-cuda/ggml-cuda.cu#L5982) · [同期ホストコピー](../../../ggml/src/ggml-backend.cpp#L869) · [HIP の非同期転送とイベント](https://rocm.docs.amd.com/projects/HIP/en/docs-7.2.0/how-to/hip_runtime_api/asynchronous.html)
 
 ## 検証順序
 

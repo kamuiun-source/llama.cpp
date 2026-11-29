@@ -25,7 +25,7 @@
 - 実装対象 `ggml/src/ggml-cuda/mmvq.cu` と `fork-docs/scripts/start-dialogue-measurement.ps1`。HC融合・RTX分担OFFを明示する。
 - 担当の中間報告: 修正版DLLで1tokenと非HCはbit一致、2tokenはmax abs 6.519258e-09、rel L2 1.153099e-07。これは小規模fixtureのみで、本モデルの品質や速度は未確認。
 - 注意: 初版はホストのTURING配置とGPUのGENERIC配置が不一致で誤計算した。修正済みと担当報告。AdaはGENERICテーブルを使用する。古い失敗fixtureの結果を成功結果と混同しない。
-- 担当から最終compile/link、fixture、PS構文・排他確認完了の通知あり。仕様と結果は `../research/hc-up-pair.md`。親レビュー完了。対象shape/type/architecture限定、host/device配置一致、既存量子化とフォールバック、両HC融合/RTX分担OFF、Git外ログ、最終fixture発動ログを確認し、比較実行を妨げる問題なし。ユーザーへビルド・通常経路OFF/ON比較コマンドを提示する段階。残件は実モデル測定と採用判断。
+- 担当から最終compile/link、fixture、PS構文・排他確認完了の通知あり。仕様と結果は `../research/kernels/hc-projections.md#hc-up-pair`。親レビュー完了。対象shape/type/architecture限定、host/device配置一致、既存量子化とフォールバック、両HC融合/RTX分担OFF、Git外ログ、最終fixture発動ログを確認し、比較実行を妨げる問題なし。ユーザーへビルド・通常経路OFF/ON比較コマンドを提示する段階。残件は実モデル測定と採用判断。
 - 現在の文書整備はこのタスクを取り消していない。コミット・pushの新規承認はない。
 
 ## 直近の測定結果
@@ -55,7 +55,7 @@ Expertヒット率96.11%でも層ステップの42.29%にミス。アップロ�
 3. Recurrentとother内の具体的な重いノード。
 4. MTP生成/追従。先読み拡張は後回し。
 
-詳細: `../research/decode-bottleneck-review-20261117.md`。HCが全体最大だと断言しない。計測同期のあるcomponentsの秒数を通常経路の削減予測へ直接流用しない。
+詳細: `../research/kernels/decode-bottleneck-review-20261117.md`。HCが全体最大だと断言しない。計測同期のあるcomponentsの秒数を通常経路の削減予測へ直接流用しない。
 
 ## 実行まわりの既知事項
 
@@ -75,7 +75,7 @@ Expertヒット率96.11%でも層ステップの42.29%にミス。アップロ�
 
 ### HC up initial model run received
 
-`dialogue-speed-20261117-201640`: activated, exit0, 23.158 tok/s versus historical OFF26.105. Output lengths/MTP acceptance differ; response3 prompt eval327 versus68, so not controlled identical work. Recommend default OFF/no adoption, pending user decision; do not describe as proven 11.3% kernel regression. Detailed note in `../research/hc-up-pair.md`. User preferred skipping new OFF runs due to duration; do not request another full dialogue casually.
+`dialogue-speed-20261117-201640`: activated, exit0, 23.158 tok/s versus historical OFF26.105. Output lengths/MTP acceptance differ; response3 prompt eval327 versus68, so not controlled identical work. Recommend default OFF/no adoption, pending user decision; do not describe as proven 11.3% kernel regression. Detailed note in `../research/kernels/hc-projections.md#hc-up-pair`. User preferred skipping new OFF runs due to duration; do not request another full dialogue casually.
 
 
 ### Active task: HC down/up/inject independent experiments
@@ -84,7 +84,7 @@ User explicitly requested Sol to implement improvements for all three HC project
 
 ### HC projections completed by Sol
 
-Sol completed down/up/inject independent flags and projection telemetry; parent reviewed shape restrictions, row-group indexing/reduction, fallback, scratch current-stream lifetime, telemetry dimensions and script settings. No blocker found for experimental full-model comparison. Specs/results: `../research/hc-projections.md`; Sol handoff: `hc-projections-sol.md`.
+Sol completed down/up/inject independent flags and projection telemetry; parent reviewed shape restrictions, row-group indexing/reduction, fallback, scratch current-stream lifetime, telemetry dimensions and script settings. No blocker found for experimental full-model comparison. Specs/results: `../research/kernels/hc-projections.md`; Sol handoff: `hc-projections-sol.md`.
 Small graph median microseconds OFF/ON: down5.335/5.252 (noise-sized), up8.699/9.019 (no gain), inject4.128/2.690, linked18.112/17.693. Down/up bit-identical; inject max abs1.1921e-6 relativeL2 3.7771e-7. Full-model quality/speed unverified. First user run `-Mode speed -HcAll`; detailed split timings require separate `-Mode components -HcAll`. Legacy HC fusion/old up-pair/RTX sharing remain OFF. No adoption/commit/main integration. User should send new log directory for analysis.
 
 ### HC all-ON adopted as operational preference
@@ -105,7 +105,7 @@ Parent reviews only; no commit/push/main integration. Full model builds/runs by 
 ## Validation branch organization (2026-11-17)
 
 - Baseline implementation snapshot: 787460224, branch codex/hetero-validation-base. Historical changes grouped with opt-in experiments; HC experiments and RTX sharing remain OFF in ordinary comparisons.
-- Fixed validation source: C:/Users/kamui/.codex/worktrees/rtx-expert-validation/llama-hetero-moe; build: G:/AI/build-rtx-validation. See research/shared-validation-build.md. Switch only clean committed tips; configure and build must succeed before measurements.
+- Fixed validation source: C:/Users/kamui/.codex/worktrees/rtx-expert-validation/llama-hetero-moe; build: G:/AI/build-rtx-validation. See research/benchmark/shared-validation-build.md. Switch only clean committed tips; configure and build must succeed before measurements.
 - Recurrent development: C:/Users/kamui/.codex/worktrees/recurrent-tuning/llama-hetero-moe, codex/recurrent-tuning. Sol hc_up_pair_sol. GDN warp trial not adopted, backed up in Git stash named recurrent: unadopted GDN warp experiment backup. Next investigation is QKV.
 - Transfer development: C:/Users/kamui/.codex/worktrees/transfer-tail-review/llama-hetero-moe, codex/transfer-tail. Sol transfer_tail_sol. Copied baseline backed up in a separate stash before alignment.
 - Both development branches start from 787460224. Agents resumed there; no writes to fixed validation source. No push, no main integration, no full build/model run during organization. Logs remain outside Git.
@@ -139,11 +139,11 @@ Parent reviews only; no commit/push/main integration. Full model builds/runs by 
 
 - 現在の作業ツリーで、検証基準の5スイッチと保存済み設定でONの12項目を整理。配置プロファイル・使用デバイス・対応形状などを条件に自動選択する。通常の計測は start-dialogue-measurement.ps1 -BuildDirectory G:/AI/build-prefill32 -Mode speed。Prefillの実験幅、MTPの指定、観測用のフラグは独立。Prefillの再設計は別作業。フルビルドと実モデルの比較はユーザーが実施。
 - 実機確認 20261119-101723 は8応答・終了0。RAM回転43回、共通RAM入力34,415バッチ・戻り32,264回、MTP device pending 852コピー。256トークンの第3/6応答は16.05/27.19 tok/s。ユーザーによると序盤はブロワー回転設定が低く、固定5問と異なるため性能回帰比較には使わない。
-- 2026-11-19 外部提案の原文を research/improvement1-upload-memcpy.md に保存。Decodeのstaging memcpyは残る。旧target_verify 138回で11,716,147,200 bytes、層内2ミス以上1,492/6,624。overlapの事後拒否でfallbackが再パックし得るため、経路・ミス数別の実コピーbytesとCPU時間を先に測る。通常speedのpending=0は計測無効のため判断材料にしない。
+- 2026-11-19 外部提案の原文を research/transfers/improvement1-upload-memcpy.md に保存。Decodeのstaging memcpyは残る。旧target_verify 138回で11,716,147,200 bytes、層内2ミス以上1,492/6,624。overlapの事後拒否でfallbackが再パックし得るため、経路・ミス数別の実コピーbytesとCPU時間を先に測る。通常speedのpending=0は計測無効のため判断材料にしない。
 - 2026-11-19 stagingコピー計測を作業ツリーに追加。通常設定の -Mode speed -ExpertRamCopyTiming で終了時に expert_staging_copy のphase別集計。target_verify行のcpu_ms/verify_calls・fill_ge2_cpu_ms・retry_bytesを確認。GPU詳細計測は不要。小規模fixtureとC++構文を確認、実モデル実測待ち。
 - 実機105746（6応答、終了0）。target_verify 706回・45.662秒、staging memcpy 49.858 GB/7.287秒（10.32 ms/verify）、2件以上4.753秒（6.73 ms/verify）、retry_bytes=0。複数fillだけの2-way CPUコピーをA/B候補にする。昇格側RAM memcpy 2.491秒は全フェーズ別カウンター。
-- 2026-11-19 ユーザー判断によりstagingコピー並列化の優先度は低、実装・追加検証は保留。試算と実測は fork-docs/research/improvement1-upload-memcpy-results.md に記録。
-- 2026-11-19 改善2（MI50からRTXへの戻り同期のイベント化）もユーザー判断で優先度は低、実装・追加計測は保留。[調査結果](../research/step2-shared-return-sync-results.md)
+- 2026-11-19 ユーザー判断によりstagingコピー並列化の優先度は低、実装・追加検証は保留。試算と実測は fork-docs/research/transfers/improvement1-upload-memcpy.md#expert-upload-copy-results に記録。
+- 2026-11-19 改善2（MI50からRTXへの戻り同期のイベント化）もユーザー判断で優先度は低、実装・追加計測は保留。[調査結果](../research/transfers/step2-shared-return-sync.md#mi50-return-sync-results)
 - 2026-11-19 Prefill段階1は `-Mode speed -ExpertPrefillTrace` で実行。実際のPrefillとMTP本体検証は最大2トークン。`compare-expert-prefill.py` は各リクエスト・層の最初の常駐配置を固定し、同じRouter列を2/32/128/256幅で再生する。幅の効果は `delta_bytes_vs_width2` と `full_width_windows` で判断。集計対象はRAMからのExpert重みアップロードで、実行時間の効果は未検証。
 - 2026-11-19 Prefill 512の実機比較は `python -B fork-docs/scripts/compare-prefill512.py --build-directory G:/AI/build-prefill32`。125254の長文を再構成し、外側512で実行時のPrefill幅2と512を比較。入れ替え枠20、MTP検証2。512の広幅部分では昇格を停止してExpertごとにまとめる。実測待ち。VRAMはCLI実行全体のGPU別・プロセス別サンプル最大値。
 - 実機134128の512幅は採用候補。1,378入力・53生成でPrefill 47.33→21.26秒、生成2.07→2.71秒、本文一致・MTPは両方20/32。512の終了コードのみ未記録。次の比較は `--decode-expert-window` で両条件を新規実行し、先頭32生成位置と以降を対照する。先頭1位置はPrefillからサンプルし、境界をまたぐMTP検証は独立集計。生ログはGit管理外。
