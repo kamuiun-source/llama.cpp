@@ -33,7 +33,8 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
     namespace repack = ggml_hip_dense_q4_k_repack;
     const size_t budget_mib = llama_dense_q4_k_repack_budget_mib(repack::budget_env);
     const size_t gate_up_budget_mib = llama_dense_q4_k_repack_budget_mib(repack::gate_up_budget_env);
-    if (budget_mib == 0 && gate_up_budget_mib == 0) {
+    const size_t q5_k_budget_mib = llama_dense_q4_k_repack_budget_mib(repack::q5_k_gate_up_budget_env);
+    if (budget_mib == 0 && gate_up_budget_mib == 0 && q5_k_budget_mib == 0) {
         return;
     }
 
@@ -44,15 +45,20 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
 
     const auto prepare = budget_mib ? reinterpret_cast<repack::prepare_t>(
         ggml_backend_reg_get_proc_address(reg, repack::prepare_proc)) : nullptr;
-    const auto prepare_gate_up = gate_up_budget_mib ? reinterpret_cast<repack::prepare_gate_up_t>(
+    const auto prepare_gate_up = (gate_up_budget_mib || q5_k_budget_mib) ? reinterpret_cast<repack::prepare_gate_up_t>(
         ggml_backend_reg_get_proc_address(reg, repack::prepare_gate_up_proc)) : nullptr;
 
     size_t prepared_bytes = 0;
     unsigned prepared_tensors = 0;
     unsigned q4_k_tensors = 0;
-    size_t gate_up_prepared_bytes = 0;
-    unsigned gate_up_prepared_pairs = 0;
-    unsigned gate_up_q4_k_pairs = 0;
+    struct gate_up_preparation {
+        size_t budget_mib;
+        size_t prepared_bytes = 0;
+        unsigned prepared_pairs = 0;
+        unsigned pairs = 0;
+    };
+    gate_up_preparation gate_up_q4 = {gate_up_budget_mib};
+    gate_up_preparation gate_up_q5 = {q5_k_budget_mib};
     for (uint32_t i = 0; i < model.hparams.n_layer(); ++i) {
         const auto & layer = model.layers[i];
         const auto * down = layer.ffn_down;
@@ -64,19 +70,28 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
         }
         const auto * up = layer.ffn_up;
         const auto * gate = layer.ffn_gate;
-        if (prepare_gate_up && up && gate && up->type == GGML_TYPE_Q4_K && gate->type == GGML_TYPE_Q4_K) {
-            ++gate_up_q4_k_pairs;
-            const size_t bytes = prepare_gate_up(up, gate, gate_up_budget_mib * llama_dense_q4_k_repack_mib - gate_up_prepared_bytes);
-            gate_up_prepared_bytes += bytes;
-            gate_up_prepared_pairs += bytes != 0;
+        if (prepare_gate_up && up && gate && up->type == gate->type) {
+            auto * pair = up->type == GGML_TYPE_Q4_K ? &gate_up_q4 : up->type == GGML_TYPE_Q5_K ? &gate_up_q5 : nullptr;
+            if (pair && pair->budget_mib) {
+                ++pair->pairs;
+                const size_t bytes = prepare_gate_up(up, gate, pair->budget_mib * llama_dense_q4_k_repack_mib - pair->prepared_bytes);
+                pair->prepared_bytes += bytes;
+                pair->prepared_pairs += bytes != 0;
+            }
         }
     }
     if (prepare) {
         LLAMA_LOG_INFO("HIP gfx906 dense Q4_K repack: prepared %u/%u FFN down tensors, %zu bytes (budget %zu MiB)\n",
                        prepared_tensors, q4_k_tensors, prepared_bytes, budget_mib);
     }
+    const auto log_pairs = [](const char * type, const gate_up_preparation & pair) {
+        if (pair.budget_mib) {
+            LLAMA_LOG_INFO("HIP gfx906 dense %s repack: prepared %u/%u FFN gate/up pairs, %zu bytes (budget %zu MiB)\n",
+                           type, pair.prepared_pairs, pair.pairs, pair.prepared_bytes, pair.budget_mib);
+        }
+    };
     if (prepare_gate_up) {
-        LLAMA_LOG_INFO("HIP gfx906 dense Q4_K repack: prepared %u/%u FFN gate/up pairs, %zu bytes (budget %zu MiB)\n",
-                       gate_up_prepared_pairs, gate_up_q4_k_pairs, gate_up_prepared_bytes, gate_up_budget_mib);
+        log_pairs("Q4_K", gate_up_q4);
+        log_pairs("Q5_K", gate_up_q5);
     }
 }

@@ -4,7 +4,7 @@
 #ifdef GGML_USE_HIP
 #include "ggml-hip-iq3-strata-plan.h"
 #include "ggml-hip-dense-q4-k-repack.h"
-#include "ggml-cuda/dense-q4-k-repack-runtime.cuh"
+#include "ggml-cuda/dense-q5-k-repack.cuh"
 #endif
 
 #include "ggml-cuda/allreduce.cuh"
@@ -1021,12 +1021,14 @@ static ggml_backend_cuda_buffer_context * ggml_hip_dense_repack_buffer(const ggm
 
 static size_t ggml_hip_dense_repack_size(const ggml_tensor * weight) {
     namespace repack = dense_q4_k_repack;
-    return ggml_nelements(weight) / QK_K * (sizeof(repack::expanded_metadata) + repack::lanes_per_block * sizeof(int2));
+    const size_t payload_size = weight->type == GGML_TYPE_Q5_K ? sizeof(dense_q5_k_repack::payload_block) : repack::lanes_per_block * sizeof(int2);
+    return ggml_nelements(weight) / QK_K * (sizeof(repack::expanded_metadata) + payload_size);
 }
 
 static size_t ggml_hip_prepare_dense_q4_k_weight(const ggml_tensor * weight, size_t budget, bool gate_up) {
     auto * buffer = ggml_hip_dense_repack_buffer(weight);
-    if (!budget || !buffer || !dense_q4_k_repack::eligible_weight(weight) ||
+    if (!budget || !buffer || (weight->type != GGML_TYPE_Q4_K && !(gate_up && weight->type == GGML_TYPE_Q5_K)) ||
+            !dense_q4_k_repack::eligible_weight(weight) ||
             ggml_cuda_info().devices[buffer->device].cc != GGML_CUDA_CC_VEGA20 || buffer->packed_q4_k.count(weight)) {
         return 0;
     }
@@ -1056,7 +1058,11 @@ static size_t ggml_hip_prepare_dense_q4_k_weight(const ggml_tensor * weight, siz
     CUDA_CHECK(status);
 
     entry->second.gate_up = gate_up;
-    dense_q4_k_repack::prepare(entry->second.data, weight, cudaStreamPerThread);
+    if (weight->type == GGML_TYPE_Q5_K) {
+        dense_q5_k_repack::prepare(entry->second.data, weight, cudaStreamPerThread);
+    } else {
+        dense_q4_k_repack::prepare(entry->second.data, weight, cudaStreamPerThread);
+    }
     return bytes;
 }
 
@@ -1068,6 +1074,7 @@ static size_t ggml_hip_prepare_dense_q4_k_gate_up_repack(const ggml_tensor * up,
     const auto * gate_buffer = ggml_hip_dense_repack_buffer(gate);
     auto * up_buffer = ggml_hip_dense_repack_buffer(up);
     if (!budget || !up_buffer || !gate_buffer || up == gate || up_buffer->device != gate_buffer->device ||
+            (up->type != GGML_TYPE_Q4_K && up->type != GGML_TYPE_Q5_K) || up->type != gate->type ||
             !dense_q4_k_repack::eligible_weight(up) || !dense_q4_k_repack::eligible_weight(gate) ||
             !ggml_are_same_shape(up, gate) || gate_buffer->packed_q4_k.count(gate)) {
         return 0;
@@ -1118,7 +1125,7 @@ bool ggml_hip_gfx906_dense_q4_k_project(int device, const ggml_tensor * weight, 
         const auto * gate = fusion->gate;
         if (fusion->glu_op != GGML_GLU_OP_SWIGLU || fusion->x_bias || fusion->gate_bias || fusion->x_scale ||
                 fusion->gate_scale || fusion->shared_up || fusion->shared_gate || fusion->shared_dst ||
-                gate->type != GGML_TYPE_Q4_K || !ggml_are_same_shape(weight, gate)) {
+                gate->type != weight->type || !ggml_are_same_shape(weight, gate)) {
             return false;
         }
         auto * gate_packed = ggml_hip_dense_repack_lookup(gate, device, true);
@@ -1126,11 +1133,16 @@ bool ggml_hip_gfx906_dense_q4_k_project(int device, const ggml_tensor * weight, 
             return false;
         }
 
-        dense_q4_k_repack::launch_swiglu(packed, gate_packed, weight, activation, static_cast<float *>(dst->data), stream);
-        static std::once_flag reported;
-        std::call_once(reported, [weight, gate] {
-            GGML_LOG_INFO("HIP gfx906 dense Q4_K one-wave SwiGLU MMVQ applied: %s + %s, K=%lld, rows=%lld\n",
-                          gate->name, weight->name, (long long) weight->ne[0], (long long) weight->ne[1]);
+        auto * output = static_cast<float *>(dst->data);
+        if (weight->type == GGML_TYPE_Q5_K) {
+            dense_q5_k_repack::launch_swiglu(packed, gate_packed, weight, activation, output, stream);
+        } else {
+            dense_q4_k_repack::launch_swiglu(packed, gate_packed, weight, activation, output, stream);
+        }
+        static std::once_flag reported[2];
+        std::call_once(reported[weight->type == GGML_TYPE_Q5_K], [weight, gate] {
+            GGML_LOG_INFO("HIP gfx906 dense %s one-wave SwiGLU MMVQ applied: %s + %s, K=%lld, rows=%lld\n",
+                          ggml_type_name(weight->type), gate->name, weight->name, (long long) weight->ne[0], (long long) weight->ne[1]);
         });
         return true;
     }

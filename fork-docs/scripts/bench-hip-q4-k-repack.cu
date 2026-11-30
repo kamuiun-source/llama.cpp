@@ -1,6 +1,6 @@
 #include "ggml-backend-impl.h"
 #include "ggml-cuda.h"
-#include "ggml-cuda/dense-q4-k-repack-runtime.cuh"
+#include "ggml-cuda/dense-q5-k-repack.cuh"
 #include "ggml-cuda/mmvq.cuh"
 #include "ggml-cuda/quantize.cuh"
 #include "gguf.h"
@@ -70,20 +70,21 @@ static void compare(const char * label, const std::vector<float> & reference, co
     all_equal &= unequal == 0 && nonfinite == 0;
 }
 
-static bool read_weights(FILE * file, const gguf_context * model, int64_t index, std::vector<block_q4_K> & weights) {
+template <typename Block>
+static bool read_weights(FILE * file, const gguf_context * model, int64_t index, std::vector<Block> & weights) {
     const size_t data_offset = gguf_get_data_offset(model);
     const size_t tensor_offset = gguf_get_tensor_offset(model, index);
     constexpr auto max_file_offset = std::numeric_limits<off_t>::max();
     return data_offset <= size_t(max_file_offset) && tensor_offset <= size_t(max_file_offset) - data_offset &&
-           gguf_get_tensor_size(model, index) == weights.size() * sizeof(block_q4_K) &&
+           gguf_get_tensor_size(model, index) == weights.size() * sizeof(Block) &&
            fseeko(file, off_t(data_offset + tensor_offset), SEEK_SET) == 0 &&
-           std::fread(weights.data(), sizeof(block_q4_K), weights.size(), file) == weights.size();
+           std::fread(weights.data(), sizeof(Block), weights.size(), file) == weights.size();
 }
 
 template <typename Launch>
-static void measure_swiglu(hipStream_t stream, int iterations, const Launch & launch) {
-    constexpr std::array labels = {"mmvq_swiglu", "repack_148b_one_wave_swiglu"};
-    std::array<hipGraphExec_t, labels.size()> graphs;
+static void measure_swiglu(hipStream_t stream, int iterations, const char * packed_label, const Launch & launch) {
+    const std::array labels = {"mmvq_swiglu", packed_label};
+    std::array<hipGraphExec_t, 2> graphs;
     for (size_t variant = 0; variant < labels.size(); ++variant) {
         hipGraph_t graph;
         CUDA_CHECK(hipStreamBeginCapture(stream, hipStreamCaptureModeThreadLocal));
@@ -119,6 +120,122 @@ static void measure_swiglu(hipStream_t stream, int iterations, const Launch & la
     }
 }
 
+static bool select_device(int & device, hipDeviceProp_t & props) {
+    CUDA_CHECK(hipGetDevice(&device));
+    CUDA_CHECK(hipGetDeviceProperties(&props, device));
+    if (std::strncmp(props.gcnArchName, "gfx906", 6) != 0 || props.warpSize != wave_size) {
+        std::fprintf(stderr, "select a gfx906 with HIP_VISIBLE_DEVICES (got %s)\n", props.gcnArchName);
+        return false;
+    }
+    return true;
+}
+
+static std::vector<float> make_input(int64_t columns) {
+    std::vector<float> input(columns);
+    uint32_t seed = 1;
+    for (float & x : input) {
+        seed = 1664525u * seed + 1013904223u;
+        x = float(int(seed >> 16) - 32768) / 32768.0f;
+    }
+    return input;
+}
+
+template <typename Block>
+static int run_swiglu(FILE * file, const gguf_context * model, const ggml_tensor & up, const ggml_tensor & gate,
+                      int iterations, size_t packed_block_size, const char * label,
+                      void (*prepare_weight)(void *, const ggml_tensor *, cudaStream_t),
+                      void (*launch_pair)(void *, void *, const ggml_tensor *, const void *, float *, cudaStream_t)) {
+    const int64_t columns = up.ne[0];
+    const int64_t rows = up.ne[1];
+    const size_t count = ggml_nelements(&up) / QK_K;
+    std::vector<Block> up_weights(count);
+    std::vector<Block> gate_weights(count);
+    if (!read_weights(file, model, gguf_find_tensor(model, up.name), up_weights) ||
+        !read_weights(file, model, gguf_find_tensor(model, gate.name), gate_weights)) {
+        std::fprintf(stderr, "could not read %s and %s\n", up.name, gate.name);
+        return 1;
+    }
+
+    int device = 0;
+    hipDeviceProp_t props;
+    if (!select_device(device, props)) {
+        return 1;
+    }
+
+    const std::unique_ptr<ggml_backend, decltype(&ggml_backend_free)> backend(ggml_backend_cuda_init(device), ggml_backend_free);
+    if (!backend) {
+        return 1;
+    }
+    auto & cuda_context = *static_cast<ggml_backend_cuda_context *>(backend->context);
+    const hipStream_t stream = cuda_context.stream();
+    const std::unique_ptr<ggml_backend_buffer, decltype(&ggml_backend_buffer_free)> weights_buffer(
+        ggml_backend_alloc_buffer(backend.get(), count * sizeof(Block)), ggml_backend_buffer_free);
+    const std::unique_ptr<ggml_context, decltype(&ggml_free)> ops(
+        ggml_init({2 * ggml_tensor_overhead(), nullptr, true}), ggml_free);
+    if (!weights_buffer || !ops) {
+        return 1;
+    }
+    ggml_backend_buffer_set_usage(weights_buffer.get(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    ggml_tensor original_up = up;
+    original_up.data = ggml_backend_buffer_get_base(weights_buffer.get());
+    original_up.buffer = weights_buffer.get();
+    CUDA_CHECK(hipMemcpy(original_up.data, up_weights.data(), count * sizeof(Block), hipMemcpyHostToDevice));
+    ggml_tensor original_gate = gate;
+    original_gate.data = upload(gate_weights);
+
+    auto * input = ggml_new_tensor_1d(ops.get(), GGML_TYPE_F32, columns);
+    auto * output = ggml_new_tensor_1d(ops.get(), GGML_TYPE_F32, rows);
+    input->data = upload(make_input(columns));
+    CUDA_CHECK(hipMalloc(&output->data, rows * sizeof(float)));
+    const int64_t padded = GGML_PAD(columns, MATRIX_ROW_PADDING);
+    block_q8_1 * input_quantized = nullptr;
+    float * result_device = nullptr;
+    void * up_packed = nullptr;
+    void * gate_packed = nullptr;
+    CUDA_CHECK(hipMalloc(&input_quantized, padded / QK8_1 * sizeof(block_q8_1)));
+    CUDA_CHECK(hipMalloc(&result_device, rows * sizeof(float)));
+    CUDA_CHECK(hipMalloc(&up_packed, count * packed_block_size));
+    CUDA_CHECK(hipMalloc(&gate_packed, count * packed_block_size));
+    prepare_weight(up_packed, &original_up, stream);
+    prepare_weight(gate_packed, &original_gate, stream);
+
+    ggml_cuda_mm_fusion_args_host fusion{};
+    fusion.gate = &original_gate;
+    fusion.glu_op = GGML_GLU_OP_SWIGLU;
+    const auto launch = [&](size_t variant) {
+        if (variant == 0) {
+            ggml_cuda_mul_mat_vec_q(cuda_context, &original_up, input, nullptr, output, &fusion);
+        } else {
+            quantize_row_q8_1_cuda(static_cast<const float *>(input->data), input_quantized, columns, columns, columns, columns,
+                                  padded, 1, 1, 1, stream);
+            launch_pair(up_packed, gate_packed, &original_up, input_quantized, result_device, stream);
+        }
+    };
+
+    std::printf("swiglu_pair up=%s gate=%s type=%s K=%lld rows=%lld resident_packed_bytes=%zu iterations=%d\n",
+                up.name, gate.name, ggml_type_name(up.type), (long long) columns, (long long) rows, 2 * count * packed_block_size, iterations);
+    std::vector<float> reference(rows);
+    std::vector<float> result(rows);
+    launch(0);
+    launch(1);
+    CUDA_CHECK(hipGetLastError());
+    CUDA_CHECK(hipMemcpyAsync(reference.data(), output->data, rows * sizeof(float), hipMemcpyDeviceToHost, stream));
+    CUDA_CHECK(hipMemcpyAsync(result.data(), result_device, rows * sizeof(float), hipMemcpyDeviceToHost, stream));
+    CUDA_CHECK(hipStreamSynchronize(stream));
+    bool all_equal = true;
+    compare(label, reference, result, all_equal);
+    measure_swiglu(stream, iterations, label, launch);
+
+    CUDA_CHECK(hipFree(gate_packed));
+    CUDA_CHECK(hipFree(up_packed));
+    CUDA_CHECK(hipFree(result_device));
+    CUDA_CHECK(hipFree(input_quantized));
+    CUDA_CHECK(hipFree(output->data));
+    CUDA_CHECK(hipFree(input->data));
+    CUDA_CHECK(hipFree(original_gate.data));
+    return all_equal ? 0 : 2;
+}
+
 int main(int argc, char ** argv) {
     char * end = nullptr;
     const long iterations_arg = argc >= 4 ? std::strtol(argv[3], &end, 10) : 200;
@@ -145,12 +262,30 @@ int main(int argc, char ** argv) {
 
     const auto index = gguf_find_tensor(model.get(), name);
     const auto * tensor = ggml_get_tensor(ggml.get(), name);
-    if (index < 0 || !tensor || tensor->type != GGML_TYPE_Q4_K || ggml_n_dims(tensor) != 2 ||
+    const char * gate_name = argc == 5 ? argv[4] : nullptr;
+    if (index < 0 || !tensor || (tensor->type != GGML_TYPE_Q4_K && !(gate_name && tensor->type == GGML_TYPE_Q5_K)) ||
+        ggml_n_dims(tensor) != 2 ||
         tensor->ne[0] < QK_K * wave_size * waves_per_row / lanes_per_block ||
         tensor->ne[0] > INT32_MAX || tensor->ne[1] > INT32_MAX ||
         tensor->ne[0] % QK_K != 0 || ggml_nelements(tensor) / QK_K > INT32_MAX / lanes_per_block) {
-        std::fprintf(stderr, "%s must be a supported Q4_K matrix with K >= 2048\n", name);
+        std::fprintf(stderr, "%s must be a supported Q4_K matrix or Q5_K pair with K >= 2048\n", name);
         return 1;
+    }
+
+    if (gate_name) {
+        const auto * gate = ggml_get_tensor(ggml.get(), gate_name);
+        if (!gate || gate->type != tensor->type || !ggml_are_same_shape(tensor, gate)) {
+            std::fprintf(stderr, "%s must match the type and shape of %s\n", gate_name, name);
+            return 1;
+        }
+        if (tensor->type == GGML_TYPE_Q5_K) {
+            return run_swiglu<block_q5_K>(file.get(), model.get(), *tensor, *gate, iterations,
+                sizeof(dense_q5_k_repack::payload_block) + sizeof(expanded_metadata), "gpu_pack_180b_one_wave_swiglu",
+                dense_q5_k_repack::prepare, dense_q5_k_repack::launch_swiglu);
+        }
+        return run_swiglu<block_q4_K>(file.get(), model.get(), *tensor, *gate, iterations,
+            lanes_per_block * sizeof(int2) + sizeof(expanded_metadata), "gpu_pack_148b_one_wave_swiglu",
+            prepare, launch_swiglu);
     }
 
     const int64_t columns = tensor->ne[0];
@@ -161,22 +296,6 @@ int main(int argc, char ** argv) {
     if (!read_weights(file.get(), model.get(), index, weights)) {
         std::fprintf(stderr, "could not read %s from %s\n", name, argv[1]);
         return 1;
-    }
-
-    const char * gate_name = argc == 5 ? argv[4] : nullptr;
-    const auto * gate_tensor = gate_name ? ggml_get_tensor(ggml.get(), gate_name) : nullptr;
-    std::vector<block_q4_K> gate_weights;
-    if (gate_name) {
-        const auto gate_index = gguf_find_tensor(model.get(), gate_name);
-        if (gate_index < 0 || !gate_tensor || gate_tensor->type != GGML_TYPE_Q4_K || !ggml_are_same_shape(tensor, gate_tensor)) {
-            std::fprintf(stderr, "%s must be a Q4_K matrix matching %s\n", gate_name, name);
-            return 1;
-        }
-        gate_weights.resize(count);
-        if (!read_weights(file.get(), model.get(), gate_index, gate_weights)) {
-            std::fprintf(stderr, "could not read %s from %s\n", gate_name, argv[1]);
-            return 1;
-        }
     }
 
     std::vector<int2> payload(count * lanes_per_block);
@@ -191,11 +310,8 @@ int main(int argc, char ** argv) {
     std::printf("cpu_repack_both_ms=%.3f\n", repack_elapsed.count());
 
     int device = 0;
-    CUDA_CHECK(hipGetDevice(&device));
     hipDeviceProp_t props;
-    CUDA_CHECK(hipGetDeviceProperties(&props, device));
-    if (std::strncmp(props.gcnArchName, "gfx906", 6) != 0 || props.warpSize != wave_size) {
-        std::fprintf(stderr, "select a gfx906 with HIP_VISIBLE_DEVICES (got %s)\n", props.gcnArchName);
+    if (!select_device(device, props)) {
         return 1;
     }
 
@@ -210,12 +326,7 @@ int main(int argc, char ** argv) {
     std::printf("tensor=%s K=%lld rows=%lld device=%s arch=%s iterations=%d\n",
                 name, (long long) columns, (long long) rows, props.name, props.gcnArchName, iterations);
 
-    std::vector<float> input(columns);
-    uint32_t seed = 1;
-    for (float & x : input) {
-        seed = 1664525u * seed + 1013904223u;
-        x = float(int(seed >> 16) - 32768) / 32768.0f;
-    }
+    const auto input = make_input(columns);
 
     const std::unique_ptr<ggml_backend_buffer, decltype(&ggml_backend_buffer_free)> weights_buffer(
         ggml_backend_alloc_buffer(backend.get(), count * sizeof(block_q4_K)), ggml_backend_buffer_free);
@@ -342,41 +453,6 @@ int main(int argc, char ** argv) {
     CUDA_CHECK(hipStreamSynchronize(stream));
     compare("gpu_pack_148b_one_wave_residual", reference, result, all_equal);
     CUDA_CHECK(hipFree(residual_device));
-    if (gate_tensor) {
-        std::printf("swiglu_pair up=%s gate=%s\n", name, gate_name);
-        auto * gate_device = upload(gate_weights);
-        ggml_tensor original_gate = *gate_tensor;
-        original_gate.data = gate_device;
-        void * packed_gate = nullptr;
-        CUDA_CHECK(hipMalloc(&packed_gate, count * bytes_per_block[3]));
-        prepare(packed_gate, &original_gate, stream);
-
-        ggml_cuda_mm_fusion_args_host swiglu{};
-        swiglu.gate = &original_gate;
-        swiglu.glu_op = GGML_GLU_OP_SWIGLU;
-        ggml_cuda_mul_mat_vec_q(cuda_context, &production_tensor, input_tensor, nullptr, output_tensor, &swiglu);
-        ggml_backend_synchronize(backend.get());
-        CUDA_CHECK(hipMemcpy(reference.data(), outputs[0], rows * sizeof(float), hipMemcpyDeviceToHost));
-
-        launch_swiglu(production_weights, packed_gate, &production_tensor, input_quantized, outputs[3], stream);
-        CUDA_CHECK(hipGetLastError());
-        CUDA_CHECK(hipMemcpyAsync(result.data(), outputs[3], rows * sizeof(float), hipMemcpyDeviceToHost, stream));
-        CUDA_CHECK(hipStreamSynchronize(stream));
-        compare("gpu_pack_148b_one_wave_swiglu", reference, result, all_equal);
-        // Both graphs quantize the same activation once per fused launch.
-        const hipStream_t fusion_stream = cuda_context.stream();
-        measure_swiglu(fusion_stream, iterations, [&](size_t variant) {
-            if (variant == 0) {
-                ggml_cuda_mul_mat_vec_q(cuda_context, &production_tensor, input_tensor, nullptr, output_tensor, &swiglu);
-            } else {
-                quantize_row_q8_1_cuda(input_device, input_quantized, columns, columns, columns, columns,
-                                      padded, 1, 1, 1, fusion_stream);
-                launch_swiglu(production_weights, packed_gate, &production_tensor, input_quantized, outputs[3], fusion_stream);
-            }
-        });
-        CUDA_CHECK(hipFree(packed_gate));
-        CUDA_CHECK(hipFree(gate_device));
-    }
     CUDA_CHECK(hipFree(production_weights));
 
     hipEvent_t start, stop;

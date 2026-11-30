@@ -133,13 +133,19 @@ static __global__ void project_one_wave(const void * __restrict__ weights,
     }
 }
 
+struct swiglu_weight {
+    const void * payload;
+    const expanded_metadata * metadata;
+
+    __device__ __forceinline__ float eval(const block_q8_1 * input, int index, int lane) const {
+        return dot_one_wave<true>(payload, metadata, input, index, lane);
+    }
+};
+
+template <typename Weight>
 __launch_bounds__(wave_size, 1)
-static __global__ void project_swiglu(const void * __restrict__ up,
-                                      const expanded_metadata * __restrict__ up_meta,
-                                      const void * __restrict__ gate,
-                                      const expanded_metadata * __restrict__ gate_meta,
-                                      const block_q8_1 * __restrict__ input, float * __restrict__ output,
-                                      int blocks_per_row) {
+static __global__ void project_swiglu(Weight up, Weight gate, const block_q8_1 * __restrict__ input,
+                                      float * __restrict__ output, int blocks_per_row) {
     constexpr int blocks_per_wave = wave_size / lanes_per_block;
     const int lane = threadIdx.x % lanes_per_block;
     const int row_start = blockIdx.x * blocks_per_row;
@@ -152,15 +158,15 @@ static __global__ void project_swiglu(const void * __restrict__ up,
     for (int k = threadIdx.x / lanes_per_block; k < blocks_per_row; k += 2 * blocks_per_wave) {
         const int index = row_start + k;
         const auto * activation = input + k * (QK_K / QK8_1);
-        up_first += dot_one_wave<true>(up, up_meta, activation, index, lane);
-        gate_first += dot_one_wave<true>(gate, gate_meta, activation, index, lane);
+        up_first += up.eval(activation, index, lane);
+        gate_first += gate.eval(activation, index, lane);
 
         const int k_second = k + blocks_per_wave;
         if (k_second < blocks_per_row) {
             const int index_second = index + blocks_per_wave;
             const auto * activation_second = input + k_second * (QK_K / QK8_1);
-            up_second += dot_one_wave<true>(up, up_meta, activation_second, index_second, lane);
-            gate_second += dot_one_wave<true>(gate, gate_meta, activation_second, index_second, lane);
+            up_second += up.eval(activation_second, index_second, lane);
+            gate_second += gate.eval(activation_second, index_second, lane);
         }
     }
 
