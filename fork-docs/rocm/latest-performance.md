@@ -219,6 +219,8 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
   IQ4_XS同士の16/64層にも拡張。融合単体は201.550→175.677 µs（量子化込み、ビット一致）。Q4_K・Q5_Kなしの実モデルでは生成24.40→24.52／22.55→22.95 tok/s、プリフィル118.95→121.49／222.45→221.83 tok/s。各2回で本文一致。補助データ約1.41 GiB、既定OFF。 [IQ4_XS実測](../research/kernels/gfx906-q4k-dense-repack.md#iq4_xsの実モデルonoff)
   3量子型を同時にON、down OFFで、短文と約2Kを各条件3回。生成24.39→24.83／22.57→23.02 tok/s、プリフィル119.45→119.87／219.67→219.56 tok/s。12応答の本文は入力ごとに一致。37組の補助データ3.80 GiB、ロード後の実測15.99→19.82 GiB、ピーク19.89 GiB。 [3量子型の併用](../research/kernels/gfx906-q4k-dense-repack.md#3量子型のgateup融合を併用)
 
+- **MI50単体の27Bエンジン比較。** 風量調整後に同じGGUF、MTPなしで短文・約2Kを各3回。生成は現行フォーク（gate/up 3量子型ON、down OFF）25.41／24.98、Castagna 27.75／27.27、Furnace 31.27／30.62 tok/s。プリフィルはCastagnaが207.76／349.76 tok/sで最速。6応答ずつ完走。 [設定と温度・VRAM実測](../research/kernels/gfx906-q4k-dense-repack.md#風量調整後の再計測)
+
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 
 - **未統合。RTXに1層・2層分の全Expertを常駐。** 試作ブランチ名は `codex/rocm-rtx-expert-layer`（最終 `437ff74cc`）。固定3幅の実測で、現行配置から層0だけを移すと本体31.455→31.086 ms/検証。層2を追加した同一ビルド比較では31.320→31.247 ms/検証、RTX空きVRAMは2,801→1,841 MiB。試作コードは未統合。[選定根拠と計測メモ](../research/expert/rocm-mtp3-rtx-expert-layer.md)
