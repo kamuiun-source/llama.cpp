@@ -221,7 +221,7 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 
 - **MI50単体の27Bエンジン比較。** 風量調整後に同じGGUF、MTPなしで短文・約2Kを各3回。生成は現行フォーク（gate/up 3量子型ON、down OFF）25.41／24.98、Castagna 27.75／27.27、Furnace 31.27／30.62 tok/s。プリフィルはCastagnaが207.76／349.76 tok/sで最速。6応答ずつ完走。 [設定と温度・VRAM実測](../research/kernels/gfx906-q4k-dense-repack.md#風量調整後の再計測)
 
-- **Furnaceの27BをMI50単体でMTP候補1〜7個比較。** 同一ビルド・同じ短文と約2K、各3回。生成は短文で候補1が37.11、約2Kで候補2が38.56 tok/sと各最速（MTPなし31.27／30.62）。候補2→3は本文が一致したままドラフト5.36→8.05 ms/検証。固定6・7個目の採用0回。4個以上は自動調整を切って比較し、全42応答が自然終了。 [MTP幅別の計測結果](../research/kernels/gfx906-q4k-dense-repack.md#furnaceでmtpの候補数を比較)
+- **Furnaceの27BをMI50単体でMTP候補1〜7個比較。** 同一ビルド・同じ短文と約2K、各3回。生成は短文で候補1が37.11、約2Kで候補2が38.56 tok/sと各最速（MTPなし31.27／30.62）。候補2→3は本文が一致したままドラフト5.36→8.05 ms/検証。固定6・7個目の採用0回。4個以上は自動調整を切って比較し、全42応答が自然終了。27Bの通常起動は候補2個（本体検証3位置）を採用。 [MTP幅別の計測結果](../research/kernels/gfx906-q4k-dense-repack.md#furnaceでmtpの候補数を比較)
 
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 
