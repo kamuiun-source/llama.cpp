@@ -214,6 +214,7 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 
 - **未統合。MI50の27B Q4_K dense投影。** `codex/rocm-27b-dense` で実モデルのgate重み1枚、1入力行を計測。既存HIP MMVQ 110.436 µs、元の重みで1 wave 102.334 µs、再配置＋1 wave 92.028 µs。出力17,408要素は全方式でビット一致。再配置＋1 waveは常駐重みが2.78%増える。 [構成と結果](../research/kernels/gfx906-q4k-dense-repack.md)
   同じブランチで実モデルのFFN down 28個に試験導入。MI50単体・同じサーバー・MTPなしで、短文の生成23.68→23.72 tok/s、約2K入力の生成22.25→22.46 tok/s、プリフィル118.81→120.20／211.46→213.43 tok/s。各2回、出力本文一致。元の配置を残すため補助データが約1.34 GiB増える。既定OFF。 [実モデルON/OFF](../research/kernels/gfx906-q4k-dense-repack.md#実モデルのonoff)
+  gate/up＋SwiGLU融合も別フラグで試作。Q4_K同士の3/64層に適用、補助データ約295 MiB。単体の融合処理は221.965→172.261 µs（量子化込み、出力ビット一致）。実モデル・down OFFで生成23.69→23.98／22.11→22.41 tok/s、プリフィル119.13→121.10／212.99→214.83 tok/s。各2回で本文一致。既定OFF。 [gate/up実測](../research/kernels/gfx906-q4k-dense-repack.md#gateupの実モデルonoff)
 
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 

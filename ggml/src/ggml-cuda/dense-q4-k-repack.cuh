@@ -1,5 +1,6 @@
 #pragma once
 
+#include "unary.cuh"
 #include "vecdotq.cuh"
 
 #include <type_traits>
@@ -129,6 +130,44 @@ static __global__ void project_one_wave(const void * __restrict__ weights,
         } else {
             output[blockIdx.x] = sum;
         }
+    }
+}
+
+__launch_bounds__(wave_size, 1)
+static __global__ void project_swiglu(const void * __restrict__ up,
+                                      const expanded_metadata * __restrict__ up_meta,
+                                      const void * __restrict__ gate,
+                                      const expanded_metadata * __restrict__ gate_meta,
+                                      const block_q8_1 * __restrict__ input, float * __restrict__ output,
+                                      int blocks_per_row) {
+    constexpr int blocks_per_wave = wave_size / lanes_per_block;
+    const int lane = threadIdx.x % lanes_per_block;
+    const int row_start = blockIdx.x * blocks_per_row;
+    float up_first = 0.0f;
+    float up_second = 0.0f;
+    float gate_first = 0.0f;
+    float gate_second = 0.0f;
+
+    // Keep the original waves' partial sums separate for both projections.
+    for (int k = threadIdx.x / lanes_per_block; k < blocks_per_row; k += 2 * blocks_per_wave) {
+        const int index = row_start + k;
+        const auto * activation = input + k * (QK_K / QK8_1);
+        up_first += dot_one_wave<true>(up, up_meta, activation, index, lane);
+        gate_first += dot_one_wave<true>(gate, gate_meta, activation, index, lane);
+
+        const int k_second = k + blocks_per_wave;
+        if (k_second < blocks_per_row) {
+            const int index_second = index + blocks_per_wave;
+            const auto * activation_second = input + k_second * (QK_K / QK8_1);
+            up_second += dot_one_wave<true>(up, up_meta, activation_second, index_second, lane);
+            gate_second += dot_one_wave<true>(gate, gate_meta, activation_second, index_second, lane);
+        }
+    }
+
+    const float up_sum = warp_reduce_sum<wave_size>(up_first + up_second);
+    const float gate_sum = warp_reduce_sum<wave_size>(gate_first + gate_second);
+    if (threadIdx.x == 0) {
+        output[blockIdx.x] = (up_sum + 0.0f) * ggml_cuda_op_silu_single(gate_sum + 0.0f);
     }
 }
 

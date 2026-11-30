@@ -71,4 +71,12 @@ static void launch(void * packed, const ggml_tensor * weight, const void * activ
     }
 }
 
+static void launch_swiglu(void * up, void * gate, const ggml_tensor * weight, const void * activation,
+                          float * dst, cudaStream_t stream) {
+    const size_t count = ggml_nelements(weight) / QK_K;
+    project_swiglu<<<weight->ne[1], wave_size, 0, stream>>>(
+        up, expanded_metadata_at(up, count), gate, expanded_metadata_at(gate, count),
+        static_cast<const block_q8_1 *>(activation), dst, weight->ne[0] / QK_K);
+}
+
 } // namespace dense_q4_k_repack

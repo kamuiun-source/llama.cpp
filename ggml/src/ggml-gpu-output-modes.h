@@ -25,8 +25,11 @@ enum flag : unsigned {
     iq_mmvq_preserve_fraction,
     iq_mmvq_d4_activation,
     dense_q4_k_repack,
+    dense_q4_k_gate_up_repack,
     count,
 };
+
+static_assert(count <= 16, "The mode mask packs presence and value into uint32_t");
 
 inline constexpr std::array<std::string_view, count> names{{
     "GGML_HIP_GFX906_IQ_SIGN_DECODE",
@@ -44,6 +47,7 @@ inline constexpr std::array<std::string_view, count> names{{
     "GGML_HIP_GFX906_IQ_MMVQ_PRESERVE_FRACTION",
     "GGML_HIP_GFX906_IQ_MMVQ_D4_ACTIVATION",
     "GGML_HIP_GFX906_DENSE_REPACK",
+    "GGML_HIP_GFX906_DENSE_GATE_UP_REPACK",
 }};
 
 constexpr uint32_t bit(unsigned index) {
@@ -55,7 +59,7 @@ constexpr uint32_t pack(uint32_t present, uint32_t enabled) {
 }
 
 constexpr uint32_t common_bits = bit(concat_small) | bit(unary_mul_bcast);
-constexpr uint32_t gfx906_bits = (bit(hc_down_split_k) - 1) | bit(iq_mmvq_preserve_fraction) | bit(iq_mmvq_d4_activation) | bit(dense_q4_k_repack);
+constexpr uint32_t gfx906_bits = (bit(hc_down_split_k) - 1) | bit(iq_mmvq_preserve_fraction) | bit(iq_mmvq_d4_activation) | bit(dense_q4_k_repack) | bit(dense_q4_k_gate_up_repack);
 constexpr uint32_t ada_bits = bit(hc_down_split_k) | bit(gdn_gated_norm);
 constexpr uint32_t hip_bits = common_bits | gfx906_bits;
 constexpr uint32_t cuda_bits = common_bits | ada_bits;
