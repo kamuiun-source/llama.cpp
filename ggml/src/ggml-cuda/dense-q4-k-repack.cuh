@@ -99,12 +99,12 @@ static __device__ __forceinline__ float dot_one_wave(const void * __restrict__ w
     }
 }
 
-template <bool repacked>
+template <bool repacked, bool has_bias = false>
 __launch_bounds__(wave_size, 1)
 static __global__ void project_one_wave(const void * __restrict__ weights,
                                         const expanded_metadata * __restrict__ metadata,
                                         const block_q8_1 * __restrict__ input, float * __restrict__ output,
-                                        int blocks_per_row) {
+                                        int blocks_per_row, const float * bias = nullptr) {
     constexpr int blocks_per_wave = wave_size / lanes_per_block;
     const int lane = threadIdx.x % lanes_per_block;
     const int row_start = blockIdx.x * blocks_per_row;
@@ -124,7 +124,11 @@ static __global__ void project_one_wave(const void * __restrict__ weights,
 
     const float sum = warp_reduce_sum<wave_size>(sum_first + sum_second);
     if (threadIdx.x == 0) {
-        output[blockIdx.x] = sum;
+        if constexpr (has_bias) {
+            output[blockIdx.x] = sum + bias[blockIdx.x];
+        } else {
+            output[blockIdx.x] = sum;
+        }
     }
 }
 

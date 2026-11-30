@@ -2485,6 +2485,13 @@ void ggml_cuda_mul_mat_vec_q(
     }
 #endif
 
+#ifdef GGML_USE_HIP
+    if (!ids && src0->type == GGML_TYPE_Q4_K &&
+            ggml_hip_gfx906_dense_q4_k_project(ctx.device, src0, src1, dst, src1_q8_1.get(), fusion, stream)) {
+        return;
+    }
+#endif
+
     mul_mat_vec_q_switch_type(
         src0->data, src0->type, src1_q8_1.get(), ids_d, fusion_local, dst_d, ne00,
         ne01,              ncols_dst,     s01, stride_col_y,     stride_col_dst,

@@ -3,6 +3,8 @@
 #include "ggml-backend-impl.h"
 #ifdef GGML_USE_HIP
 #include "ggml-hip-iq3-strata-plan.h"
+#include "ggml-hip-dense-q4-k-repack.h"
+#include "ggml-cuda/dense-q4-k-repack-runtime.cuh"
 #endif
 
 #include "ggml-cuda/allreduce.cuh"
@@ -973,6 +975,9 @@ struct ggml_backend_cuda_buffer_context {
     int device;
     void * dev_ptr = nullptr;
     std::string name;
+#ifdef GGML_USE_HIP
+    std::unordered_map<const ggml_tensor *, void *> packed_q4_k;
+#endif
 
     ggml_backend_cuda_buffer_context(int device, void * dev_ptr) :
         device(device), dev_ptr(dev_ptr),
@@ -980,6 +985,14 @@ struct ggml_backend_cuda_buffer_context {
     }
 
     ~ggml_backend_cuda_buffer_context() {
+#ifdef GGML_USE_HIP
+        if (!packed_q4_k.empty()) {
+            ggml_cuda_set_device(device);
+            for (const auto & entry : packed_q4_k) {
+                CUDA_CHECK(cudaFree(entry.second));
+            }
+        }
+#endif
         CUDA_CHECK(cudaFree(dev_ptr));
     }
 };
@@ -992,6 +1005,80 @@ static void ggml_backend_cuda_buffer_free_buffer(ggml_backend_buffer_t buffer) {
 static bool ggml_backend_buffer_is_cuda(ggml_backend_buffer_t buffer) {
     return buffer->iface.free_buffer == ggml_backend_cuda_buffer_free_buffer;
 }
+
+#ifdef GGML_USE_HIP
+static size_t ggml_hip_prepare_dense_q4_k_repack(const ggml_tensor * weight, size_t budget) {
+    namespace repack = dense_q4_k_repack;
+    if (!budget || !repack::eligible_weight(weight) || !ggml_backend_buffer_is_cuda(weight->buffer)) {
+        return 0;
+    }
+    auto & buffer = *static_cast<ggml_backend_cuda_buffer_context *>(weight->buffer->context);
+    if (ggml_cuda_info().devices[buffer.device].cc != GGML_CUDA_CC_VEGA20 || buffer.packed_q4_k.count(weight)) {
+        return 0;
+    }
+
+    const size_t bytes = ggml_nelements(weight) / QK_K * (sizeof(repack::expanded_metadata) + repack::lanes_per_block * sizeof(int2));
+    if (bytes > budget) {
+        return 0;
+    }
+
+    ggml_cuda_set_device(buffer.device);
+    size_t available = 0;
+    size_t total = 0;
+    constexpr size_t reserve = 1024ull * 1024 * 1024;
+    CUDA_CHECK(cudaMemGetInfo(&available, &total));
+    if (available < reserve || bytes > available - reserve) {
+        return 0;
+    }
+
+    // Keep the original weight and the graph's packed pointer under the same buffer owner.
+    auto entry = buffer.packed_q4_k.emplace(weight, nullptr).first;
+    const cudaError_t status = cudaMalloc(&entry->second, bytes);
+    if (status == cudaErrorMemoryAllocation) {
+        (void) cudaGetLastError();
+        buffer.packed_q4_k.erase(entry);
+        return 0;
+    }
+    CUDA_CHECK(status);
+
+    repack::prepare(entry->second, weight, cudaStreamPerThread);
+    return bytes;
+}
+
+bool ggml_hip_gfx906_dense_q4_k_project(int device, const ggml_tensor * weight, const ggml_tensor * input,
+        const ggml_tensor * dst, const void * activation, const ggml_cuda_mm_fusion_args_host * fusion, cudaStream_t stream) {
+    if (!ggml_gpu_output_modes::enabled<ggml_gpu_output_modes::dense_q4_k_repack>() ||
+            !ggml_is_vector(input) || !ggml_is_vector(dst) || !ggml_is_contiguous(dst) ||
+            !weight->buffer || weight->view_src || (weight->flags & GGML_TENSOR_FLAG_PARAM) ||
+            !ggml_backend_buffer_is_cuda(weight->buffer)) {
+        return false;
+    }
+    const auto & buffer = *static_cast<const ggml_backend_cuda_buffer_context *>(weight->buffer->context);
+    if (buffer.device != device) {
+        return false;
+    }
+    const auto packed = buffer.packed_q4_k.find(weight);
+    if (packed == buffer.packed_q4_k.end()) {
+        return false;
+    }
+
+    const ggml_tensor * bias = fusion ? fusion->x_bias : nullptr;
+    if (fusion && (!bias || fusion->gate || fusion->gate_bias || fusion->x_scale || fusion->gate_scale ||
+            fusion->shared_up || fusion->shared_gate || fusion->shared_dst ||
+            bias->type != GGML_TYPE_F32 || !bias->data || !ggml_are_same_shape(bias, dst) || !ggml_is_contiguous(bias))) {
+        return false;
+    }
+
+    dense_q4_k_repack::launch(packed->second, weight, activation, static_cast<float *>(dst->data), stream,
+                             bias ? static_cast<const float *>(bias->data) : nullptr);
+    static std::once_flag reported[2];
+    std::call_once(reported[bias != nullptr], [weight, bias] {
+        GGML_LOG_INFO("HIP gfx906 dense Q4_K one-wave MMVQ applied: %s, K=%lld, rows=%lld, residual=%s\n",
+                      weight->name, (long long) weight->ne[0], (long long) weight->ne[1], bias ? "yes" : "no");
+    });
+    return true;
+}
+#endif
 
 static void * ggml_backend_cuda_buffer_get_base(ggml_backend_buffer_t buffer) {
     ggml_backend_cuda_buffer_context * ctx = (ggml_backend_cuda_buffer_context *)buffer->context;
@@ -7705,6 +7792,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
     }
 #endif
 #ifdef GGML_USE_HIP
+    if (strcmp(name, ggml_hip_dense_q4_k_repack::prepare_proc) == 0) {
+        return (void *) ggml_hip_prepare_dense_q4_k_repack;
+    }
     if (strcmp(name, "ggml_backend_hip_set_gfx906_iq2_strata") == 0) {
         return (void *) ggml_hip_gfx906_set_iq2_strata;
     }

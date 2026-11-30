@@ -10,6 +10,8 @@ bool ggml_cuda_mmvq_trace_enabled(int device);
 #endif
 
 #ifdef GGML_USE_HIP
+bool ggml_hip_gfx906_dense_q4_k_project(int device, const ggml_tensor * weight, const ggml_tensor * input,
+        const ggml_tensor * dst, const void * activation, const ggml_cuda_mm_fusion_args_host * fusion, cudaStream_t stream);
 bool ggml_hip_gfx906_set_lds_modes(int iq2_s, int iq3_xxs);
 int ggml_hip_gfx906_lds_modes();
 bool ggml_hip_gfx906_iq2_strata_enabled();

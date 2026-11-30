@@ -1,6 +1,6 @@
 #include "ggml-backend-impl.h"
 #include "ggml-cuda.h"
-#include "ggml-cuda/dense-q4-k-repack.cuh"
+#include "ggml-cuda/dense-q4-k-repack-runtime.cuh"
 #include "ggml-cuda/mmvq.cuh"
 #include "ggml-cuda/quantize.cuh"
 #include "gguf.h"
@@ -158,7 +158,14 @@ int main(int argc, char ** argv) {
         x = float(int(seed >> 16) - 32768) / 32768.0f;
     }
 
-    auto * weights_device = upload(weights);
+    const std::unique_ptr<ggml_backend_buffer, decltype(&ggml_backend_buffer_free)> weights_buffer(
+        ggml_backend_alloc_buffer(backend.get(), count * sizeof(block_q4_K)), ggml_backend_buffer_free);
+    if (!weights_buffer) {
+        return 1;
+    }
+    ggml_backend_buffer_set_usage(weights_buffer.get(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    auto * weights_device = ggml_backend_buffer_get_base(weights_buffer.get());
+    CUDA_CHECK(hipMemcpy(weights_device, weights.data(), count * sizeof(block_q4_K), hipMemcpyHostToDevice));
     auto * payload_device = upload(payload);
     auto * packed_device = upload(packed_metadata_host);
     auto * expanded_device = upload(expanded_metadata_host);
@@ -244,6 +251,40 @@ int main(int argc, char ** argv) {
         CUDA_CHECK(hipStreamSynchronize(stream));
     }
 
+    ggml_tensor production_tensor = *tensor;
+    production_tensor.data = weights_device;
+    production_tensor.buffer = weights_buffer.get();
+    void * production_weights = nullptr;
+    CUDA_CHECK(hipMalloc(&production_weights, count * bytes_per_block[3]));
+    prepare(production_weights, &production_tensor, stream);
+    dense_q4_k_repack::launch(production_weights, &production_tensor, input_quantized, outputs[3], stream);
+    CUDA_CHECK(hipGetLastError());
+    CUDA_CHECK(hipMemcpyAsync(result.data(), outputs[3], rows * sizeof(float), hipMemcpyDeviceToHost, stream));
+    CUDA_CHECK(hipStreamSynchronize(stream));
+    compare("gpu_pack_148b_one_wave", reference, result, all_equal);
+    std::vector<float> residual(rows);
+    for (int64_t i = 0; i < rows; ++i) {
+        residual[i] = float(i % 251 - 125) / 47.0f;
+    }
+    auto * residual_device = upload(residual);
+    ggml_tensor residual_tensor = *output_tensor;
+    residual_tensor.data = residual_device;
+    input_tensor->data = input_device;
+    output_tensor->data = outputs[0];
+    ggml_cuda_mm_fusion_args_host fusion{};
+    fusion.x_bias = &residual_tensor;
+    ggml_cuda_mul_mat_vec_q(cuda_context, &production_tensor, input_tensor, nullptr, output_tensor, &fusion);
+    ggml_backend_synchronize(backend.get());
+    CUDA_CHECK(hipMemcpy(reference.data(), outputs[0], rows * sizeof(float), hipMemcpyDeviceToHost));
+
+    dense_q4_k_repack::launch(production_weights, &production_tensor, input_quantized, outputs[3], stream, residual_device);
+    CUDA_CHECK(hipGetLastError());
+    CUDA_CHECK(hipMemcpyAsync(result.data(), outputs[3], rows * sizeof(float), hipMemcpyDeviceToHost, stream));
+    CUDA_CHECK(hipStreamSynchronize(stream));
+    compare("gpu_pack_148b_one_wave_residual", reference, result, all_equal);
+    CUDA_CHECK(hipFree(residual_device));
+    CUDA_CHECK(hipFree(production_weights));
+
     hipEvent_t start, stop;
     CUDA_CHECK(hipEventCreate(&start));
     CUDA_CHECK(hipEventCreate(&stop));
@@ -273,7 +314,6 @@ int main(int argc, char ** argv) {
     CUDA_CHECK(hipFree(expanded_device));
     CUDA_CHECK(hipFree(packed_device));
     CUDA_CHECK(hipFree(payload_device));
-    CUDA_CHECK(hipFree(weights_device));
     CUDA_CHECK(hipStreamDestroy(stream));
     return all_equal ? 0 : 2;
 }

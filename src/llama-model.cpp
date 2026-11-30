@@ -1,6 +1,7 @@
 #include "llama-model.h"
 
 #include "llama-arch.h"
+#include "llama-dense-q4-k-repack.h"
 #include "llama-expert-placement.h"
 #include "llama-ext.h"
 #include "llama-hparams.h"
@@ -2195,6 +2196,7 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     load_tensors_hadamard();
+    llama_prepare_dense_q4_k_repack(*this);
 
     return true;
 }
