@@ -1,5 +1,6 @@
 #include "ggml-backend-impl.h"
 #include "ggml-cuda.h"
+#include "ggml-cuda/dense-iq4-xs-repack.cuh"
 #include "ggml-cuda/dense-q5-k-repack.cuh"
 #include "ggml-cuda/mmvq.cuh"
 #include "ggml-cuda/quantize.cuh"
@@ -263,12 +264,12 @@ int main(int argc, char ** argv) {
     const auto index = gguf_find_tensor(model.get(), name);
     const auto * tensor = ggml_get_tensor(ggml.get(), name);
     const char * gate_name = argc == 5 ? argv[4] : nullptr;
-    if (index < 0 || !tensor || (tensor->type != GGML_TYPE_Q4_K && !(gate_name && tensor->type == GGML_TYPE_Q5_K)) ||
+    if (index < 0 || !tensor || (tensor->type != GGML_TYPE_Q4_K && !(gate_name && (tensor->type == GGML_TYPE_Q5_K || tensor->type == GGML_TYPE_IQ4_XS))) ||
         ggml_n_dims(tensor) != 2 ||
         tensor->ne[0] < QK_K * wave_size * waves_per_row / lanes_per_block ||
         tensor->ne[0] > INT32_MAX || tensor->ne[1] > INT32_MAX ||
         tensor->ne[0] % QK_K != 0 || ggml_nelements(tensor) / QK_K > INT32_MAX / lanes_per_block) {
-        std::fprintf(stderr, "%s must be a supported Q4_K matrix or Q5_K pair with K >= 2048\n", name);
+        std::fprintf(stderr, "%s must be a supported Q4_K matrix or a Q5_K or IQ4_XS pair with K >= 2048\n", name);
         return 1;
     }
 
@@ -277,6 +278,11 @@ int main(int argc, char ** argv) {
         if (!gate || gate->type != tensor->type || !ggml_are_same_shape(tensor, gate)) {
             std::fprintf(stderr, "%s must match the type and shape of %s\n", gate_name, name);
             return 1;
+        }
+        if (tensor->type == GGML_TYPE_IQ4_XS) {
+            return run_swiglu<block_iq4_xs>(file.get(), model.get(), *tensor, *gate, iterations,
+                dense_iq4_xs_repack::packed_block_size, "gpu_pack_136b_one_wave_swiglu",
+                dense_iq4_xs_repack::prepare, dense_iq4_xs_repack::launch_swiglu);
         }
         if (tensor->type == GGML_TYPE_Q5_K) {
             return run_swiglu<block_q5_K>(file.get(), model.get(), *tensor, *gate, iterations,

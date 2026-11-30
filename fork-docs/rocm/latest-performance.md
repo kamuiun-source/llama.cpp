@@ -216,6 +216,7 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
   同じブランチで実モデルのFFN down 28個に試験導入。MI50単体・同じサーバー・MTPなしで、短文の生成23.68→23.72 tok/s、約2K入力の生成22.25→22.46 tok/s、プリフィル118.81→120.20／211.46→213.43 tok/s。各2回、出力本文一致。元の配置を残すため補助データが約1.34 GiB増える。既定OFF。 [実モデルON/OFF](../research/kernels/gfx906-q4k-dense-repack.md#実モデルのonoff)
   gate/up＋SwiGLU融合も別フラグで試作。Q4_K同士の3/64層に適用、補助データ約295 MiB。単体の融合処理は221.965→172.261 µs（量子化込み、出力ビット一致）。実モデル・down OFFで生成23.69→23.98／22.11→22.41 tok/s、プリフィル119.13→121.10／212.99→214.83 tok/s。各2回で本文一致。既定OFF。 [gate/up実測](../research/kernels/gfx906-q4k-dense-repack.md#gateupの実モデルonoff)
   Q5_K同士の18/64層にも拡張。融合単体は250.201→209.145 µs（量子化込み、ビット一致）。Q4_Kなしの実モデルでは生成24.42→24.82／22.67→23.25 tok/s、プリフィル118.62→115.21／224.26→223.05 tok/s。各2回で本文一致。補助データ約2.10 GiB、既定OFF。 [Q5_K実測](../research/kernels/gfx906-q4k-dense-repack.md#q5_kの実モデルonoff)
+  IQ4_XS同士の16/64層にも拡張。融合単体は201.550→175.677 µs（量子化込み、ビット一致）。Q4_K・Q5_Kなしの実モデルでは生成24.40→24.52／22.55→22.95 tok/s、プリフィル118.95→121.49／222.45→221.83 tok/s。各2回で本文一致。補助データ約1.41 GiB、既定OFF。 [IQ4_XS実測](../research/kernels/gfx906-q4k-dense-repack.md#iq4_xsの実モデルonoff)
 
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 

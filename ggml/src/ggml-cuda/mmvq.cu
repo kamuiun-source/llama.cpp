@@ -2486,7 +2486,8 @@ void ggml_cuda_mul_mat_vec_q(
 #endif
 
 #ifdef GGML_USE_HIP
-    if (!ids && (src0->type == GGML_TYPE_Q4_K || (src0->type == GGML_TYPE_Q5_K && fusion && fusion->gate)) &&
+    const bool dense_repack_gate = fusion && fusion->gate && (src0->type == GGML_TYPE_Q5_K || src0->type == GGML_TYPE_IQ4_XS);
+    if (!ids && (src0->type == GGML_TYPE_Q4_K || dense_repack_gate) &&
             ggml_hip_gfx906_dense_q4_k_project(ctx.device, src0, src1, dst, src1_q8_1.get(), fusion, stream)) {
         return;
     }

@@ -142,12 +142,12 @@ struct swiglu_weight {
     }
 };
 
-template <typename Weight>
+template <typename Weight, int lanes_per_quant = lanes_per_block>
 __launch_bounds__(wave_size, 1)
 static __global__ void project_swiglu(Weight up, Weight gate, const block_q8_1 * __restrict__ input,
                                       float * __restrict__ output, int blocks_per_row) {
-    constexpr int blocks_per_wave = wave_size / lanes_per_block;
-    const int lane = threadIdx.x % lanes_per_block;
+    constexpr int blocks_per_wave = wave_size / lanes_per_quant;
+    const int lane = threadIdx.x % lanes_per_quant;
     const int row_start = blockIdx.x * blocks_per_row;
     float up_first = 0.0f;
     float up_second = 0.0f;
@@ -155,7 +155,7 @@ static __global__ void project_swiglu(Weight up, Weight gate, const block_q8_1 *
     float gate_second = 0.0f;
 
     // Keep the original waves' partial sums separate for both projections.
-    for (int k = threadIdx.x / lanes_per_block; k < blocks_per_row; k += 2 * blocks_per_wave) {
+    for (int k = threadIdx.x / lanes_per_quant; k < blocks_per_row; k += 2 * blocks_per_wave) {
         const int index = row_start + k;
         const auto * activation = input + k * (QK_K / QK8_1);
         up_first += up.eval(activation, index, lane);

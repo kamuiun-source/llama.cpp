@@ -4,6 +4,7 @@
 #ifdef GGML_USE_HIP
 #include "ggml-hip-iq3-strata-plan.h"
 #include "ggml-hip-dense-q4-k-repack.h"
+#include "ggml-cuda/dense-iq4-xs-repack.cuh"
 #include "ggml-cuda/dense-q5-k-repack.cuh"
 #endif
 
@@ -1019,15 +1020,22 @@ static ggml_backend_cuda_buffer_context * ggml_hip_dense_repack_buffer(const ggm
     return static_cast<ggml_backend_cuda_buffer_context *>(weight->buffer->context);
 }
 
+static bool ggml_hip_dense_repack_gate_up_type(ggml_type type) {
+    return type == GGML_TYPE_Q4_K || type == GGML_TYPE_Q5_K || type == GGML_TYPE_IQ4_XS;
+}
+
 static size_t ggml_hip_dense_repack_size(const ggml_tensor * weight) {
     namespace repack = dense_q4_k_repack;
+    if (weight->type == GGML_TYPE_IQ4_XS) {
+        return ggml_nelements(weight) / QK_K * dense_iq4_xs_repack::packed_block_size;
+    }
     const size_t payload_size = weight->type == GGML_TYPE_Q5_K ? sizeof(dense_q5_k_repack::payload_block) : repack::lanes_per_block * sizeof(int2);
     return ggml_nelements(weight) / QK_K * (sizeof(repack::expanded_metadata) + payload_size);
 }
 
 static size_t ggml_hip_prepare_dense_q4_k_weight(const ggml_tensor * weight, size_t budget, bool gate_up) {
     auto * buffer = ggml_hip_dense_repack_buffer(weight);
-    if (!budget || !buffer || (weight->type != GGML_TYPE_Q4_K && !(gate_up && weight->type == GGML_TYPE_Q5_K)) ||
+    if (!budget || !buffer || (weight->type != GGML_TYPE_Q4_K && !(gate_up && ggml_hip_dense_repack_gate_up_type(weight->type))) ||
             !dense_q4_k_repack::eligible_weight(weight) ||
             ggml_cuda_info().devices[buffer->device].cc != GGML_CUDA_CC_VEGA20 || buffer->packed_q4_k.count(weight)) {
         return 0;
@@ -1058,7 +1066,9 @@ static size_t ggml_hip_prepare_dense_q4_k_weight(const ggml_tensor * weight, siz
     CUDA_CHECK(status);
 
     entry->second.gate_up = gate_up;
-    if (weight->type == GGML_TYPE_Q5_K) {
+    if (weight->type == GGML_TYPE_IQ4_XS) {
+        dense_iq4_xs_repack::prepare(entry->second.data, weight, cudaStreamPerThread);
+    } else if (weight->type == GGML_TYPE_Q5_K) {
         dense_q5_k_repack::prepare(entry->second.data, weight, cudaStreamPerThread);
     } else {
         dense_q4_k_repack::prepare(entry->second.data, weight, cudaStreamPerThread);
@@ -1074,7 +1084,7 @@ static size_t ggml_hip_prepare_dense_q4_k_gate_up_repack(const ggml_tensor * up,
     const auto * gate_buffer = ggml_hip_dense_repack_buffer(gate);
     auto * up_buffer = ggml_hip_dense_repack_buffer(up);
     if (!budget || !up_buffer || !gate_buffer || up == gate || up_buffer->device != gate_buffer->device ||
-            (up->type != GGML_TYPE_Q4_K && up->type != GGML_TYPE_Q5_K) || up->type != gate->type ||
+            !ggml_hip_dense_repack_gate_up_type(up->type) || up->type != gate->type ||
             !dense_q4_k_repack::eligible_weight(up) || !dense_q4_k_repack::eligible_weight(gate) ||
             !ggml_are_same_shape(up, gate) || gate_buffer->packed_q4_k.count(gate)) {
         return 0;
@@ -1134,13 +1144,16 @@ bool ggml_hip_gfx906_dense_q4_k_project(int device, const ggml_tensor * weight, 
         }
 
         auto * output = static_cast<float *>(dst->data);
-        if (weight->type == GGML_TYPE_Q5_K) {
+        if (weight->type == GGML_TYPE_IQ4_XS) {
+            dense_iq4_xs_repack::launch_swiglu(packed, gate_packed, weight, activation, output, stream);
+        } else if (weight->type == GGML_TYPE_Q5_K) {
             dense_q5_k_repack::launch_swiglu(packed, gate_packed, weight, activation, output, stream);
         } else {
             dense_q4_k_repack::launch_swiglu(packed, gate_packed, weight, activation, output, stream);
         }
-        static std::once_flag reported[2];
-        std::call_once(reported[weight->type == GGML_TYPE_Q5_K], [weight, gate] {
+        static std::once_flag reported[3];
+        const int report_index = weight->type == GGML_TYPE_IQ4_XS ? 2 : weight->type == GGML_TYPE_Q5_K ? 1 : 0;
+        std::call_once(reported[report_index], [weight, gate] {
             GGML_LOG_INFO("HIP gfx906 dense %s one-wave SwiGLU MMVQ applied: %s + %s, K=%lld, rows=%lld\n",
                           ggml_type_name(weight->type), gate->name, weight->name, (long long) weight->ne[0], (long long) weight->ne[1]);
         });

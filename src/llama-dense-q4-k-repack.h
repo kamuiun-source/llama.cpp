@@ -34,7 +34,8 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
     const size_t budget_mib = llama_dense_q4_k_repack_budget_mib(repack::budget_env);
     const size_t gate_up_budget_mib = llama_dense_q4_k_repack_budget_mib(repack::gate_up_budget_env);
     const size_t q5_k_budget_mib = llama_dense_q4_k_repack_budget_mib(repack::q5_k_gate_up_budget_env);
-    if (budget_mib == 0 && gate_up_budget_mib == 0 && q5_k_budget_mib == 0) {
+    const size_t iq4_xs_budget_mib = llama_dense_q4_k_repack_budget_mib(repack::iq4_xs_gate_up_budget_env);
+    if (budget_mib == 0 && gate_up_budget_mib == 0 && q5_k_budget_mib == 0 && iq4_xs_budget_mib == 0) {
         return;
     }
 
@@ -45,7 +46,7 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
 
     const auto prepare = budget_mib ? reinterpret_cast<repack::prepare_t>(
         ggml_backend_reg_get_proc_address(reg, repack::prepare_proc)) : nullptr;
-    const auto prepare_gate_up = (gate_up_budget_mib || q5_k_budget_mib) ? reinterpret_cast<repack::prepare_gate_up_t>(
+    const auto prepare_gate_up = (gate_up_budget_mib || q5_k_budget_mib || iq4_xs_budget_mib) ? reinterpret_cast<repack::prepare_gate_up_t>(
         ggml_backend_reg_get_proc_address(reg, repack::prepare_gate_up_proc)) : nullptr;
 
     size_t prepared_bytes = 0;
@@ -59,6 +60,7 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
     };
     gate_up_preparation gate_up_q4 = {gate_up_budget_mib};
     gate_up_preparation gate_up_q5 = {q5_k_budget_mib};
+    gate_up_preparation gate_up_iq4 = {iq4_xs_budget_mib};
     for (uint32_t i = 0; i < model.hparams.n_layer(); ++i) {
         const auto & layer = model.layers[i];
         const auto * down = layer.ffn_down;
@@ -71,7 +73,13 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
         const auto * up = layer.ffn_up;
         const auto * gate = layer.ffn_gate;
         if (prepare_gate_up && up && gate && up->type == gate->type) {
-            auto * pair = up->type == GGML_TYPE_Q4_K ? &gate_up_q4 : up->type == GGML_TYPE_Q5_K ? &gate_up_q5 : nullptr;
+            gate_up_preparation * pair;
+            switch (up->type) {
+                case GGML_TYPE_Q4_K: pair = &gate_up_q4; break;
+                case GGML_TYPE_Q5_K: pair = &gate_up_q5; break;
+                case GGML_TYPE_IQ4_XS: pair = &gate_up_iq4; break;
+                default: pair = nullptr; break;
+            }
             if (pair && pair->budget_mib) {
                 ++pair->pairs;
                 const size_t bytes = prepare_gate_up(up, gate, pair->budget_mib * llama_dense_q4_k_repack_mib - pair->prepared_bytes);
@@ -93,5 +101,6 @@ inline void llama_prepare_dense_q4_k_repack(const llama_model & model) {
     if (prepare_gate_up) {
         log_pairs("Q4_K", gate_up_q4);
         log_pairs("Q5_K", gate_up_q5);
+        log_pairs("IQ4_XS", gate_up_iq4);
     }
 }
