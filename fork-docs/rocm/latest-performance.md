@@ -212,6 +212,8 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 
 ## 最新の比較試作
 
+- **未統合。MI50の27B Q4_K dense投影。** `codex/rocm-27b-dense` で実モデルのgate重み1枚、1入力行を計測。既存HIP MMVQ 110.436 µs、元の重みで1 wave 102.334 µs、再配置＋1 wave 92.028 µs。出力17,408要素は全方式でビット一致。再配置＋1 waveは常駐重みが2.78%増える。 [構成と結果](../research/kernels/gfx906-q4k-dense-repack.md)
+
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 
 - **未統合。RTXに1層・2層分の全Expertを常駐。** 試作ブランチ名は `codex/rocm-rtx-expert-layer`（最終 `437ff74cc`）。固定3幅の実測で、現行配置から層0だけを移すと本体31.455→31.086 ms/検証。層2を追加した同一ビルド比較では31.320→31.247 ms/検証、RTX空きVRAMは2,801→1,841 MiB。試作コードは未統合。[選定根拠と計測メモ](../research/expert/rocm-mtp3-rtx-expert-layer.md)

@@ -28,6 +28,7 @@
 
 ## GPUカーネルとデコード内訳
 
+- [MI50での27B Q4_K dense投影の重み再配置](kernels/gfx906-q4k-dense-repack.md)
 - [gfx906のIQ2_SとIQ4_NL](kernels/gfx906-iq2s-iq4nl-20261126.md) · [CUDA HC投影・融合の実験](kernels/hc-projections.md)
 - [RTXのAttention・Shared Expert・HC](kernels/cuda-components.md) · [RTXとMTPの待ち時間](kernels/cuda-wait-breakdown.md)
 - [Decodeパイプラインの試作](kernels/decode-pipeline-experiments.md) · [2026-11-17時点のボトルネック](kernels/decode-bottleneck-review-20261117.md)
