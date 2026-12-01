@@ -30,7 +30,7 @@
 | 実入力2,035トークン | 1試行 | 281.54 | 63.93 |
 | 実入力4,081トークン | 1試行 | 284.39 | 67.57 |
 
-対話は15応答すべてEOSで完了。MTP採用数は2,073/3,306（62.7%）。連続生成はEOSを無視せず、各試行が上限512に到達した。入力長別は各試行128トークン生成。モデル起動後のホスト採取では、VRAMピークはRTX 8.14 GiB・MI50 30.98 GiB。RAM使用の目安（`MemTotal - MemAvailable`）は最大27.48 GiB、スワップアウト増分0。ビルド、計測スクリプト、サーバーの終了コードは0。[計測ログと設定](/home/t-saka/rocm-benchmark-infographic-20261129) · [画像と集計](/home/t-saka/rocm-benchmark-cards-20261129)
+対話は15応答すべてEOSで完了。MTP採用数は2,073/3,306（62.7%）。連続生成はEOSを無視せず、各試行が上限512に到達した。入力長別は各試行128トークン生成。モデル起動後のホスト採取では、VRAMピークはRTX 8.14 GiB・MI50 30.98 GiB。RAM使用の目安（`MemTotal - MemAvailable`）は最大27.48 GiB、スワップアウト増分0。ビルド、計測スクリプト、サーバーの終了コードは0。[計測ログと設定](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-29/rocm-benchmark-infographic-20261129) · [画像と集計](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-29/rocm-benchmark-cards-20261129)
 
 
 ### LRU採用後の統合版でONを3回・OFFを1回
@@ -51,7 +51,7 @@
 
 生成は合算60.45 tok/s（1,215トークン / 20.099秒）、プリフィルは115.00 tok/s、MTP採用686/1,054。全5問がEOSで終了。第4問のPythonコードは60.00 ms、27.00 ms、55.00%を算出する。第3問には冒頭の「2段階」と本文の3作業の不一致があり、ほかの回答は概ね設問に沿った。
 
-D4の環境変数は `1`。採用設定の非同期広幅プリフィルが有効で、今回の5問では狭幅用のD4経路に入らなかった。広幅の転送・計算とD4の発動ログ0件を確認した。D4が動く条件での速度は[狭幅のON/OFF比較](../research/benchmark/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)を参照。[今回の設定・全回答・生ログ](/home/t-saka/rocm-iq-mmvq-d4-wide-adopted-20261127/session-batch-01)
+D4の環境変数は `1`。採用設定の非同期広幅プリフィルが有効で、今回の5問では狭幅用のD4経路に入らなかった。広幅の転送・計算とD4の発動ログ0件を確認した。D4が動く条件での速度は[狭幅のON/OFF比較](../research/benchmark/rocm-live-output-flags-20261127.md#固定5問でのd4速度比較)を参照。[今回の設定・全回答・生ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-iq-mmvq-d4-wide-adopted-20261127/session-batch-01)
 
 ### 比較用ブランチで第4問のフラグを起動中に切り替え
 
@@ -71,21 +71,21 @@ D4の環境変数は `1`。採用設定の非同期広幅プリフィルが有�
 
 第1〜5問の生成は1回目52.45、57.65、60.65、66.65、69.53 tok/s。2回目は59.26、60.41、64.91、68.57、62.06 tok/s。全10応答がEOSで完了し、応答中のスワップアウト0。元ブランチ `codex/rocm-iq3-strata-reuse` で採用3項目ONかつゼロ枠内積省略OFFの同じ会話位置と照合すると、出力本文・生成ID・MTP採用数が一致した。元ブランチの同条件は生成61.97 tok/s、本体検証31.827 ms/回で、今回と同水準だった。
 
-両回とも日本語は自然で、Wi-Fiの説明・切り分け・改善計画・4項目の家族向け要約は質問に沿っていた。1回目の第3問は冒頭の「2段階」に対して本文は3作業だった。第4問のPythonコードは両回とも正しく60.00 ms、27.00 ms、55.00%を計算した。2回目の説明文だけが52.00 ms、27.00 ms、48.08%と誤り、元ブランチの同条件にも同じ誤りがあった。[計測と全回答](/home/t-saka/rocm-integrated-adopted-three-on-repeat-20261127/session-batch-01) · [速度集計](/home/t-saka/rocm-integrated-adopted-three-on-repeat-20261127/integrated-repeat-summary.json)
+両回とも日本語は自然で、Wi-Fiの説明・切り分け・改善計画・4項目の家族向け要約は質問に沿っていた。1回目の第3問は冒頭の「2段階」に対して本文は3作業だった。第4問のPythonコードは両回とも正しく60.00 ms、27.00 ms、55.00%を計算した。2回目の説明文だけが52.00 ms、27.00 ms、48.08%と誤り、元ブランチの同条件にも同じ誤りがあった。[計測と全回答](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-integrated-adopted-three-on-repeat-20261127/session-batch-01) · [速度集計](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-integrated-adopted-three-on-repeat-20261127/integrated-repeat-summary.json)
 
 ### 同梱llama.cppで第4問だけ回答
 
-Perplexity試験と同じ `mxxm/llama-cpp-gfx906:rocm-727` 同梱版（`b94959a64`）で、同じQwen3.8 Flash Next UD-IQ3_XXSをMI50＋CPUの自動配置、MTPなし、温度0、seed 1234で実行した。固定5問の第4問だけを会話テンプレート付きの新規会話として1回入力し、146トークンでEOS、サーバー終了コード0。返答はPythonコードのみ。実行結果は60.00 ms、27.00 ms、55.00%で、数値を述べる説明文は付かなかった。統合版の5問を通した試行とは会話履歴と実行構成が異なるため、この1回から説明文の数値誤りの原因は判断しない。[返答全文](/home/t-saka/rocm-stock-q4-single-turn-20261127/response.txt) · [実行設定](/home/t-saka/rocm-stock-q4-single-turn-20261127/settings.json)
+Perplexity試験と同じ `mxxm/llama-cpp-gfx906:rocm-727` 同梱版（`b94959a64`）で、同じQwen3.8 Flash Next UD-IQ3_XXSをMI50＋CPUの自動配置、MTPなし、温度0、seed 1234で実行した。固定5問の第4問だけを会話テンプレート付きの新規会話として1回入力し、146トークンでEOS、サーバー終了コード0。返答はPythonコードのみ。実行結果は60.00 ms、27.00 ms、55.00%で、数値を述べる説明文は付かなかった。統合版の5問を通した試行とは会話履歴と実行構成が異なるため、この1回から説明文の数値誤りの原因は判断しない。[返答全文](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-stock-q4-single-turn-20261127/response.txt) · [実行設定](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-stock-q4-single-turn-20261127/settings.json)
 
 ### フォーク版の固定Expert配置で第4問だけ回答
 
 同じ第4問を統合版 `c3c0f3c7f` で新規会話として1回実行した。従来の配置プロファイルで通常層をRTX、各層の常駐Expert 300件をMI50、残りの原本をRAMに置く。動的昇格、直接tuple DMA、先読み、Strata、MTPなどの任意の高速化は外し、MI50のQSA用FP32互換設定を維持した。最初の `-b 1 -ub 1` はサーバーの起動時検査が2トークンを要求するため、推論前に終了した。論理バッチ512・マイクロバッチ1で起動し直し、リクエストは1回だけ実行した。
 
-同梱版と会話テンプレート適用後の入力、146生成ID、回答本文がすべて一致した。両版ともPythonコードのみを返し、出力値は60.00 ms、27.00 ms、55.00%。フォーク版はEOSで完了し、サーバー終了コード0。第4問単独の結果で、会話を続けた場合の挙動はこの試験では比較していない。[返答全文](/home/t-saka/rocm-fork-q4-static-placement-retry-20261127/response.txt) · [実行設定](/home/t-saka/rocm-fork-q4-static-placement-retry-20261127/settings.json)
+同梱版と会話テンプレート適用後の入力、146生成ID、回答本文がすべて一致した。両版ともPythonコードのみを返し、出力値は60.00 ms、27.00 ms、55.00%。フォーク版はEOSで完了し、サーバー終了コード0。第4問単独の結果で、会話を続けた場合の挙動はこの試験では比較していない。[返答全文](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-fork-q4-static-placement-retry-20261127/response.txt) · [実行設定](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-fork-q4-static-placement-retry-20261127/settings.json)
 
 ### Strataと次層Router読み戻し取り込み前の測定
 
-`codex/rocm-integrated-test` の `7e9dbd296` を増分ビルドし、固定3幅、4K、生成上限512、会話KV再利用で5問を1回計測した。catch-up統合、CPU Expert、IQ3_XXS LDS先読み・4行を維持し、GPUプロファイラーなし。ビルド・サーバーとも終了コード0。全5問EOS、MTP採用759/1,164、応答中スワップアウト0。[今回の実測](/home/t-saka/rocm-integrated-sweep-20261126/session-batch-01) · [ビルドログ](/home/t-saka/rocm-integrated-sweep-20261126/build.log)
+`codex/rocm-integrated-test` の `7e9dbd296` を増分ビルドし、固定3幅、4K、生成上限512、会話KV再利用で5問を1回計測した。catch-up統合、CPU Expert、IQ3_XXS LDS先読み・4行を維持し、GPUプロファイラーなし。ビルド・サーバーとも終了コード0。全5問EOS、MTP採用759/1,164、応答中スワップアウト0。[今回の実測](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-integrated-sweep-20261126/session-batch-01) · [ビルドログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-integrated-sweep-20261126/build.log)
 
 | 指標 | 実測 |
 | --- | ---: |
@@ -99,7 +99,7 @@ Perplexity試験と同じ `mxxm/llama-cpp-gfx906:rocm-727` 同梱版（`b94959a6
 
 Expert H2D完了待ちは第1〜5問で3.323 / 0.943 / 0.725 / 5.929 / 0.996 ms/検証。第1・4問の205検証で全待ち時間の約72%を占める。GPU活動の内訳は下の採用設定トレースを参照する。通常実行の本体検証時間とトレース内訳は別実行。
 
-前回の統合版 `405a676d6` は58.61 tok/s、本体33.432 ms/回、MTP 714/1,114（64.09%）。今回までに実行ソースの差分はなく、全5問の生成IDと本文は異なる。IQ3重み共有試作のOFF（`c3a0b930e`）は56.67 tok/s、本体33.240 ms/回、MTP 643/1,072（59.98%）。今回との本体時間差は0.075 ms/回で、1検証あたりの生成は2.31対2.21トークン。各1回のため出力・採用率の差を各実装に帰属できない。[前回の統合版](/home/t-saka/rocm-mtp3-catchup-adopted-20261126/session-batch-01) · [試作OFF](/home/t-saka/rocm-iq3-route-plan-off-catchup-on-20261126/session-batch-01)
+前回の統合版 `405a676d6` は58.61 tok/s、本体33.432 ms/回、MTP 714/1,114（64.09%）。今回までに実行ソースの差分はなく、全5問の生成IDと本文は異なる。IQ3重み共有試作のOFF（`c3a0b930e`）は56.67 tok/s、本体33.240 ms/回、MTP 643/1,072（59.98%）。今回との本体時間差は0.075 ms/回で、1検証あたりの生成は2.31対2.21トークン。各1回のため出力・採用率の差を各実装に帰属できない。[前回の統合版](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-mtp3-catchup-adopted-20261126/session-batch-01) · [試作OFF](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-iq3-route-plan-off-catchup-on-20261126/session-batch-01)
 
 ### 同じ統合ビルドの再実行
 
@@ -112,7 +112,7 @@ Expert H2D完了待ちは第1〜5問で3.323 / 0.943 / 0.725 / 5.929 / 0.996 ms/
 | 本体検証 ms/回 | 33.315（582回） | 33.178（562回） |
 | MTP採用 / 提案 | 759/1,164（65.21%） | 699/1,124（62.19%） |
 
-両回とも5問すべてEOS、サーバー終了コード0、応答区間のスワップアウト0。[再実行ログ](/home/t-saka/rocm-integrated-sweep-repeat-20261126/session-batch-01)
+両回とも5問すべてEOS、サーバー終了コード0、応答区間のスワップアウト0。[再実行ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-integrated-sweep-repeat-20261126/session-batch-01)
 
 ### 同じ統合ビルドでcatch-up統合をOFF
 
@@ -125,9 +125,9 @@ Expert H2D完了待ちは第1〜5問で3.323 / 0.943 / 0.725 / 5.929 / 0.996 ms/
 | ドラフト＋catch-up ms/検証 | 5.435 | 5.444 | 6.049 |
 | MTP採用 / 提案 | 759/1,164（65.21%） | 699/1,124（62.19%） | 720/1,158（62.18%） |
 
-OFFのドラフトは4.379 ms/検証、catch-upは1.670 ms/検証。生成は1,302トークン、5問ともEOS、応答中スワップアウト0、サーバー終了コード0。ウォームアップの8 IDは両ONと一致。第1問ではON初回と69トークン、ON再実行と15トークンが一致した。16トークン目はOFFとON初回が `106806`、ON再実行が `159212`。[OFF実行ログ](/home/t-saka/rocm-integrated-catchup-off-20261126/session-batch-01)
+OFFのドラフトは4.379 ms/検証、catch-upは1.670 ms/検証。生成は1,302トークン、5問ともEOS、応答中スワップアウト0、サーバー終了コード0。ウォームアップの8 IDは両ONと一致。第1問ではON初回と69トークン、ON再実行と15トークンが一致した。16トークン目はOFFとON初回が `106806`、ON再実行が `159212`。[OFF実行ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-integrated-catchup-off-20261126/session-batch-01)
 
-同じバイナリ・ライブラリ、同じOFF設定で最初の2問を新規サーバーから再実行した。ウォームアップの8 IDと本文は一致。第1問は初回265トークン、再実行248トークンで、16トークン目はON同士の比較と同じく `106806` から `159212` に分岐した。第2問も本文と生成IDが異なり、異なる第1問の回答を履歴に含む。両問ともEOS、サーバー終了コード0。catch-up統合OFFでも出力が変わることを確認した。発生源を示すlogitの計測は未実施。[OFFの2問再実行ログ](/home/t-saka/rocm-integrated-catchup-off-2q-20261126/session-batch-01)
+同じバイナリ・ライブラリ、同じOFF設定で最初の2問を新規サーバーから再実行した。ウォームアップの8 IDと本文は一致。第1問は初回265トークン、再実行248トークンで、16トークン目はON同士の比較と同じく `106806` から `159212` に分岐した。第2問も本文と生成IDが異なり、異なる第1問の回答を履歴に含む。両問ともEOS、サーバー終了コード0。catch-up統合OFFでも出力が変わることを確認した。発生源を示すlogitの計測は未実施。[OFFの2問再実行ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-integrated-catchup-off-2q-20261126/session-batch-01)
 
 ### CPU Expert統合時の通常実行
 
@@ -163,9 +163,9 @@ CPU側の記録と照合すると、非活動6.885 msの主な内訳は、重み
 
 MI50の主要カーネルは、Strata経路を含むIQ2_S gate/up＋SwiGLUが3.625、IQ4_NL非融合のRouted Expert投影が3.520、IQ3_XXS gate/up＋SwiGLUが2.504、Q8_1量子化が0.451 ms/検証。コピーのみの時間は第4問で12.359、第1問で7.455、他3問は3.331〜4.100 ms/検証。コールバック計時のExpert H2D完了待ちは全問合算3.322、第4問9.317、第1問4.804、他3問は0.963〜1.484 ms/検証。コールバック値には他区間との重なりがある。スケジューラの区間からExpert重みと重み以外の処理を識別した。通常Expertと先読みExpertのDMAはコピー時間を個別に帰属していない。
 
-最初の起動はモード環境変数の照合で計測前に停止。修正後の5問は全応答とトレースを出力しランナーは成功。計測終了後、エクスポート済みのプロファイラーの残留プロセスを終了したためワーカー終了コードは137。[生ログと集計](/home/t-saka/rocm-integrated-d4-full-adopted-trace-20261127-retry)
+最初の起動はモード環境変数の照合で計測前に停止。修正後の5問は全応答とトレースを出力しランナーは成功。計測終了後、エクスポート済みのプロファイラーの残留プロセスを終了したためワーカー終了コードは137。[生ログと集計](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-integrated-d4-full-adopted-trace-20261127-retry)
 
-補助計測はNsightのCUDA Graphノード単位と `GGML_CUDA_MMVQ_TRACE=1` を使い、ROCm側のプロファイラーを外した。ランナーのリクエスト上限を512に修正し、全5問がEOS、終了コード0。各回答と生成IDは60.45 tok/sの通常実行と一致し、補助計測では54.32 tok/s。ウォームアップを除いた実3位置527検証でRTXの対象MMVQ 261,919回を重み名に照合し、未照合0。RTXのMMVQは合計9.307 ms/検証で、Q6_K 6.683、Q8_0 2.625。主なQ6_K投影はQKV 1.758、語彙出力1.121、attention gate 1.043、SSM出力1.031 ms/検証。補助計測の投影時間は上の同時トレース表に加算しない。[補助トレースと投影別集計](/home/t-saka/rocm-integrated-d4-rtx-node-512-20261127)
+補助計測はNsightのCUDA Graphノード単位と `GGML_CUDA_MMVQ_TRACE=1` を使い、ROCm側のプロファイラーを外した。ランナーのリクエスト上限を512に修正し、全5問がEOS、終了コード0。各回答と生成IDは60.45 tok/sの通常実行と一致し、補助計測では54.32 tok/s。ウォームアップを除いた実3位置527検証でRTXの対象MMVQ 261,919回を重み名に照合し、未照合0。RTXのMMVQは合計9.307 ms/検証で、Q6_K 6.683、Q8_0 2.625。主なQ6_K投影はQKV 1.758、語彙出力1.121、attention gate 1.043、SSM出力1.031 ms/検証。補助計測の投影時間は上の同時トレース表に加算しない。[補助トレースと投影別集計](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-27/rocm-integrated-d4-rtx-node-512-20261127)
 
 以後の固定5問ランナーは `LLAMA_BENCH_N_PREDICT` の未設定時に512を送る。短い計測だけ明示値で上書きする。ウォームアップと集計ログ排出用の要求は従来の短い上限を維持する。[固定5問の実行ルール](../research/dialogue-benchmark-prompts.md#実行ルール)
 
@@ -202,13 +202,13 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 | `mxxm/llama-cpp-gfx906:rocm-727` 同梱ライブラリ（`b94959a64`、MI50＋CPU、自動配置） | 2.7831 ± 0.22903 |
 | 現行のROCm統合版（RTX＋MI50、通常のExpert配置、HIPプリフィルと対応するRTX融合を指定） | 2.7650 ± 0.22942 |
 
-比較元は同梱の `libllama-perplexity-impl.so` を最小のランチャーから呼んだ。現行版は同じ実行ソースの `d78d0ff09` で `llama-perplexity` をビルドし、MTP専用の直接tuple DMAなどは外した。現行版の最小設定でも表示精度で同じ2.7650だった。差は約0.65%で、2区間の予備比較とGPU配置の違いから品質の優劣は判断しない。固定3幅のMTP採用率やデコード単体の速度は別の計測で確認する。[比較元ログ](/home/t-saka/rocm-perplexity-20261126/pilot-baseline/run.log) · [統合版ログ](/home/t-saka/rocm-perplexity-20261126/pilot-current-hybrid-no-mtp-tuple/run.log)
+比較元は同梱の `libllama-perplexity-impl.so` を最小のランチャーから呼んだ。現行版は同じ実行ソースの `d78d0ff09` で `llama-perplexity` をビルドし、MTP専用の直接tuple DMAなどは外した。現行版の最小設定でも表示精度で同じ2.7650だった。差は約0.65%で、2区間の予備比較とGPU配置の違いから品質の優劣は判断しない。固定3幅のMTP採用率やデコード単体の速度は別の計測で確認する。[比較元ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-perplexity-20261126/pilot-baseline/run.log) · [統合版ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-perplexity-20261126/pilot-current-hybrid-no-mtp-tuple/run.log)
 
 ### 通常の採用設定と固定3幅でのPerplexity
 
 同じ統合版バイナリを `llama-server` で起動し、固定3幅・2候補、catch-up統合、CPU Expert自動配分、直接tuple DMA、次層先読みを有効にした。WikiText-2の上と同じ512トークン×2区間を、各257トークンの履歴と255トークンの正解列に分けた。トークンID指定の文法で正解列を通し、文法とサンプラーの適用前に本体が返す全語彙での確率から平均負対数尤度を計算した。生成IDと確率のIDの両方が正解と510/510一致し、各区間で固定3位置の本体検証を確認。PPLは **2.8780 ± 0.24514**。各区間は1.9510と4.2454で、サーバー終了コード0。
 
-コンテキスト512の初回は、末尾が1トークン切れたため除外。再実行ではサーバーのコンテキスト上限だけ1024とした。従来の `llama-perplexity` と比べ、今回の実行はFlash Attention自動選択で有効、マイクロバッチ2、確率取得用にホストサンプリングを使用した。同じトークンを採点した短い比較であり、2.7650との差から固定3幅だけの影響や品質差は判断しない。[固定3幅の実行結果](/home/t-saka/rocm-perplexity-mtp3-ctx1024-20261126/api/summary.json) · [サーバーログ](/home/t-saka/rocm-perplexity-mtp3-ctx1024-20261126/api/server.log)
+コンテキスト512の初回は、末尾が1トークン切れたため除外。再実行ではサーバーのコンテキスト上限だけ1024とした。従来の `llama-perplexity` と比べ、今回の実行はFlash Attention自動選択で有効、マイクロバッチ2、確率取得用にホストサンプリングを使用した。同じトークンを採点した短い比較であり、2.7650との差から固定3幅だけの影響や品質差は判断しない。[固定3幅の実行結果](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-perplexity-mtp3-ctx1024-20261126/api/summary.json) · [サーバーログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-perplexity-mtp3-ctx1024-20261126/api/server.log)
 
 ## 最新の比較試作
 
@@ -244,4 +244,4 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 ## 更新方法
 
 - 計測が完了したらこのファイルを更新し、対象コミット、採用設定、入力、試行数、計測方法、出力・MTP・完走状況と計時境界を記録する。通常実行の基準値は同用途の新しい基準計測で更新し、試作のON/OFFとプロファイラー付き結果は対応する段に記録する。部分計測では測った項目だけ更新し、他の数値の出典を保持する。
-- 通常実行とトレースの元ログはGit外の `/home/t-saka/rocm-integrated-bottlenecks-20261126/` と `/home/t-saka/rocm-graph-granularity-20261126/`。試作の元ログは `/home/t-saka/rocm-return-ready-detail-20261126/`。[通常実行と旧トレース](10-decode-pipeline.md#cpu-expert統合後の固定3幅の速度とボトルネック) · [採用設定のグラフ単位トレース](10-decode-pipeline.md#グラフ単位トレースの再計測)
+- 通常実行とトレースの元ログはGit外の `/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-integrated-bottlenecks-20261126/` と `/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-graph-granularity-20261126/`。試作の元ログは `/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-return-ready-detail-20261126/`。[通常実行と旧トレース](10-decode-pipeline.md#cpu-expert統合後の固定3幅の速度とボトルネック) · [採用設定のグラフ単位トレース](10-decode-pipeline.md#グラフ単位トレースの再計測)

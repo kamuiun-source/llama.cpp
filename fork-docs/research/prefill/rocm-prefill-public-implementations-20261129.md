@@ -1,6 +1,6 @@
 # ROCmプリフィルの公開実装調査
 
-対象は統合版 `ae0f4e639`、RTX 4070 Ti＋MI50、Qwen3.8 Flash Next UD-IQ3_XXS、非同期プリフィル幅2,048、単一バンク固定MTP 3幅。8,173入力の2,048→3,072幅では、Expertアップロード47.26→38.67 GB、計算チャンク10,653→10,503、プリフィル23.239→22.827秒。数値は各1回で、転送の削減量から露出待ちの長さは判定できない。[8K実測](../../rocm/11-prefill-width.md#約8k入力での2048幅と3072幅2026-11-29) · [2,048幅のログ](/home/t-saka/rocm-prefill-8k-width-20261129/retry-after-marker/capacity-2048/server.log:691)
+対象は統合版 `ae0f4e639`、RTX 4070 Ti＋MI50、Qwen3.8 Flash Next UD-IQ3_XXS、非同期プリフィル幅2,048、単一バンク固定MTP 3幅。8,173入力の2,048→3,072幅では、Expertアップロード47.26→38.67 GB、計算チャンク10,653→10,503、プリフィル23.239→22.827秒。数値は各1回で、転送の削減量から露出待ちの長さは判定できない。[8K実測](../../rocm/11-prefill-width.md#約8k入力での2048幅と3072幅2026-11-29) · [2,048幅のログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-29/rocm-prefill-8k-width-20261129/retry-after-marker/capacity-2048/server.log:691)
 
 ## 現行経路
 

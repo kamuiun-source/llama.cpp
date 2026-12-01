@@ -50,6 +50,7 @@
 
 ## 再現用入力と計測方法
 
+- Linux ROCmの過去ログはローカル `/home/t-saka/Documents/Codex/benchmark-archive/rocm/` の日付別フォルダに保存。旧パスは同じ場所の `locations.tsv` で引ける。
 - [固定5問](dialogue-benchmark-prompts.md) · [数値検証20問](numeric-accuracy-prompts-ja.json)
 - [対話別テレメトリー](benchmark/dialogue-telemetry.md) · [Router IDと待ちの計測](benchmark/spin-router-telemetry.md)
 - [起動中のフラグ切り替えと出力比較](benchmark/rocm-live-output-flags-20261127.md) · [共通の検証ビルド](benchmark/shared-validation-build.md)

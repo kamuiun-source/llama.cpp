@@ -44,7 +44,7 @@
 - フォーク固有の設計書、調査資料、スクリプト、AI向けルールは `fork-docs` に置く。upstreamの `docs` と混在させない。
 - 生ログ、プロファイル、計測CSV、実行時出力はGitへ追加しない。以前の「ログをコミット」の指示は撤回済み。
 - ROCmの計測が完了したら [最新計測サマリ](rocm/latest-performance.md) の該当箇所を同じ作業で更新する。全体内訳を聞かれたら、保存済みの値を先に参照する。通常実行の基準値、詳細トレース、比較試作は各測定条件と出典を添えて記録する。
-- 現在のログ保存先: `G:/AI/llama-hetero-moe-local/logs`。
+- 現在のログ保存先: `G:/AI/llama-hetero-moe-local/logs`。 Linuxで完了したROCm計測の保存先は `/home/t-saka/Documents/Codex/benchmark-archive/rocm/` の日付別フォルダ。実行中の計測は各プロジェクトの計測フォルダにまとめる。
 - 分析結果の要約・判断根拠は `fork-docs/research` に残してよい。生ログを転載しない。
 - 現在の検証用チェックアウトとビルド先は「担当と作業の進め方」の実機検証項目を参照する。
 - 本体 `G:/AI/llama-hetero-moe` への統合は保留。明示的な指示なしに変更・統合しない。

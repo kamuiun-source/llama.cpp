@@ -43,4 +43,4 @@
 
 まずIQ2_SのLDSなし・2行・固定3位置を対象に、gate/upで既存のQ8_1活性値の読み出しを共有する。2行LDS版では融合時間が増えていたため、今回の試作はテーブルのLDS配置を導入しない。成功条件は単体で同じ量子化重み、入力、Expert IDに対して出力と時間を比較し、通常実行でMTP採用数、生成速度、スワップを照合できること。CPUでのExpert実行は後の項目とする。
 
-ローカルの計測記録は[移植版のIQ2_S融合とGPU間受け渡し](../../rocm/10-decode-pipeline.md#移植版でのiq2_s融合とgpu間受け渡しの再計測)。生ログはGit外の `/home/t-saka/rocm-expert-hit-wait-20261124/session-batch-22/` と `/home/t-saka/rocm-castagna-dual-trace-20261125/`。
+ローカルの計測記録は[移植版のIQ2_S融合とGPU間受け渡し](../../rocm/10-decode-pipeline.md#移植版でのiq2_s融合とgpu間受け渡しの再計測)。生ログはGit外の `/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-24/rocm-expert-hit-wait-20261124/session-batch-22/` と `/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-25/rocm-castagna-dual-trace-20261125/`。
