@@ -219,11 +219,11 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
   IQ4_XS同士の16/64層にも拡張。融合単体は201.550→175.677 µs（量子化込み、ビット一致）。Q4_K・Q5_Kなしの実モデルでは生成24.40→24.52／22.55→22.95 tok/s、プリフィル118.95→121.49／222.45→221.83 tok/s。各2回で本文一致。補助データ約1.41 GiB、既定OFF。 [IQ4_XS実測](../research/kernels/gfx906-q4k-dense-repack.md#iq4_xsの実モデルonoff)
   3量子型を同時にON、down OFFで、短文と約2Kを各条件3回。生成24.39→24.83／22.57→23.02 tok/s、プリフィル119.45→119.87／219.67→219.56 tok/s。12応答の本文は入力ごとに一致。37組の補助データ3.80 GiB、ロード後の実測15.99→19.82 GiB、ピーク19.89 GiB。 [3量子型の併用](../research/kernels/gfx906-q4k-dense-repack.md#3量子型のgateup融合を併用)
 
-- **MI50単体の27Bエンジン比較。** 風量調整後に同じGGUF、MTPなしで短文・約2Kを各3回。生成は現行フォーク（gate/up 3量子型ON、down OFF）25.41／24.98、Castagna 27.75／27.27、Furnace 31.27／30.62 tok/s。プリフィルはCastagnaが207.76／349.76 tok/sで最速。6応答ずつ完走。 [設定と温度・VRAM実測](../research/kernels/gfx906-q4k-dense-repack.md#風量調整後の再計測)
+- **MI50単体の27Bエンジン比較。** 風量調整後に同じGGUF、MTPなしで短文・約2Kを各3回。生成は現行フォーク（gate/up 3量子型ON、down OFF）25.41／24.98、Castagna 27.75／27.27、Furnace 31.27／30.62 tok/s。プリフィルはCastagnaが207.76／349.76 tok/sで最速。6応答ずつ完走。 [設定と温度・VRAM実測](../research/furnace/27b-benchmarks.md#風量調整後の再計測)
 
-- **Furnaceの27BをMI50単体でMTP候補1〜7個比較。** 同一ビルド・同じ短文と約2K、各3回。生成は短文で候補1が37.11、約2Kで候補2が38.56 tok/sと各最速（MTPなし31.27／30.62）。候補2→3は本文が一致したままドラフト5.36→8.05 ms/検証。固定6・7個目の採用0回。4個以上は自動調整を切って比較し、全42応答が自然終了。27Bの通常起動は候補2個（本体検証3位置）を採用。 [MTP幅別の計測結果](../research/kernels/gfx906-q4k-dense-repack.md#furnaceでmtpの候補数を比較)
+- **Furnaceの27BをMI50単体でMTP候補1〜7個比較。** 同一ビルド・同じ短文と約2K、各3回。生成は短文で候補1が37.11、約2Kで候補2が38.56 tok/sと各最速（MTPなし31.27／30.62）。候補2→3は本文が一致したままドラフト5.36→8.05 ms/検証。固定6・7個目の採用0回。4個以上は自動調整を切って比較し、全42応答が自然終了。27Bの通常起動は候補2個（本体検証3位置）を採用。 [MTP幅別の計測結果](../research/furnace/27b-benchmarks.md#furnaceでmtpの候補数を比較)
 
-- **Furnaceの27Bへの追加移植。** ローカル `codex/furnace-mi50-27b-port` の同一サーバーでMTP候補2個・短文と約2Kを各3回。生成は両方OFF 34.65／38.23、候補間の隠れ状態D2D 34.56／38.14、投影＋残差加算 34.39／37.94 tok/s。全18応答の本文とMTP採用数498 / 996が一致。両試作は既定OFF。既存のQ8_0再配置ONも短文35.05／約2K 38.13 tok/sで、追加採用なし。 [設定と比較](../research/kernels/gfx906-q4k-dense-repack.md#furnaceへの追加移植)
+- **Furnaceの27Bへの追加移植。** ローカル `codex/furnace-mi50-27b-port` の同一サーバーでMTP候補2個・短文と約2Kを各3回。生成は両方OFF 34.65／38.23、候補間の隠れ状態D2D 34.56／38.14、投影＋残差加算 34.39／37.94 tok/s。全18応答の本文とMTP採用数498 / 996が一致。両試作は既定OFF。既存のQ8_0再配置ONも短文35.05／約2K 38.13 tok/sで、追加採用なし。 [設定と比較](../research/furnace/27b-benchmarks.md#furnaceへの追加移植)
 
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 

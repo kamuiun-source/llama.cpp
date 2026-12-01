@@ -8,6 +8,10 @@
 - [プリフィル専用経路の初期計画](prefill/prefill-stage1.md)
 - [統合版の幅2,048設定と実測](../rocm/11-prefill-width.md)
 
+## Furnace
+
+- [MI50単体の27B起動設定・実験フラグ](furnace/README.md) · [エンジン比較と計測結果](furnace/27b-benchmarks.md)
+
 ## MTP
 
 - [固定3幅の効率化](mtp/mtp3-efficiency-20261125.md) · [固定4幅・自動幅の調査](mtp/mtp4-methods-20261126.md)
