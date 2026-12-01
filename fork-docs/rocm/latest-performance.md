@@ -225,6 +225,8 @@ Qwen3.8 Flash Next UD-IQ3_XXSの同じGGUFとリポジトリ標準のWikiText-2 
 
 - **Furnaceの27Bへの追加移植。** ローカル `codex/furnace-mi50-27b-port` の同一サーバーでMTP候補2個・短文と約2Kを各3回。生成は両方OFF 34.65／38.23、候補間の隠れ状態D2D 34.56／38.14、投影＋残差加算 34.39／37.94 tok/s。全18応答の本文とMTP採用数498 / 996が一致。両試作は既定OFF。既存のQ8_0再配置ONも短文35.05／約2K 38.13 tok/sで、追加採用なし。 [設定と比較](../research/furnace/27b-benchmarks.md#furnaceへの追加移植)
 
+- **Furnaceの27B・MI50単体、MTP候補2個の追加3試作。** 短文／約2Kの生成中央値はQ5_Kの3位置融合34.39→34.59／38.16→38.47、catch-up統合34.80→33.45／38.32→34.26、候補2個のGPUグラフ34.59→34.66／38.14→38.15 tok/s。各条件3回、出力本文が一致。3試作は既定OFF。コードと詳細メモはFurnaceのローカルcloneに保存。 [Furnace側の計測資料](/home/t-saka/Documents/Codex/furnace/source/fork-docs/27b-benchmarks.md#furnaceでの3件の追加試作)
+
 - **資料のみ統合。公開順位301〜310位のRTX追加常駐。** 試作は `codex/rocm-rtx-ranked-experts`（記録元 `ccfdf6d4f`）。先行投入ONで常駐OFF/ONを各3回。通常Expert H2Dは3.796→3.342 GB、本体30.334→30.451 ms/検証、生成64.450→64.234 tok/s。RTX空きVRAMは約1 GiB減。空の層の省略、集約融合、先行投入、レーン絞り込み、自然生成の計算20問の結果も記録。 [試作と計測メモ](../research/expert/rocm-mtp3-rtx-ranked-experts.md)
 
 - **未統合。RTXに1層・2層分の全Expertを常駐。** 試作ブランチ名は `codex/rocm-rtx-expert-layer`（最終 `437ff74cc`）。固定3幅の実測で、現行配置から層0だけを移すと本体31.455→31.086 ms/検証。層2を追加した同一ビルド比較では31.320→31.247 ms/検証、RTX空きVRAMは2,801→1,841 MiB。試作コードは未統合。[選定根拠と計測メモ](../research/expert/rocm-mtp3-rtx-expert-layer.md)

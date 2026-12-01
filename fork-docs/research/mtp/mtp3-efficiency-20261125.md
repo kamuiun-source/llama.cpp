@@ -88,7 +88,7 @@
 
 ## HyperFlareを参考にした固定3幅MTPの次の統合候補
 
-2026-11-26、統合版 `39185d9cd` のソースと保存済みログを確認。固定3幅の実測557検証でドラフトのGGMLグラフは1,114回、スケジューラのsplitは2,228回。ドラフト区間は4.81 ms/検証で `cudaStreamSynchronize` 呼び出し内が4.05 ms/検証。同期の中にはGPU計算完了待ちも含む。catch-upは0.61 ms/検証で、プリフィル時・応答終端の反映も含む。これらのグラフ回数はCUDA APIの実起動回数とは別。採用前のNsight Systemsグラフ単位トレースも確認し、ドラフト281区間で `cudaGraphLaunch` は552回（272区間が各2回）、そのCPU API時間は平均約38 µs/区間だった。現在の統合バッチ形状でのCUDA起動・再capture回数は未計測。[採用後ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-mtp3-catchup-adopted-20261126/session-batch-01) · [採用前Nsight](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-graph-granularity-20261126/profiled/cuda.sqlite)
+2026-11-26、統合版 `39185d9cd` のソースと保存済みログを確認。固定3幅の実測557検証でドラフトのGGMLグラフは1,114回、スケジューラのsplitは2,228回。ドラフト区間は4.81 ms/検証で `cudaStreamSynchronize` 呼び出し内が4.05 ms/検証。同期の中にはGPU計算完了待ちも含む。catch-upは0.61 ms/検証で、プリフィル時・応答終端の反映も含む。これらのグラフ回数はCUDA APIの実起動回数とは別。採用前のNsight Systemsグラフ単位トレースも確認し、ドラフト281区間で `cudaGraphLaunch` は552回（272区間が各2回）、そのCPU API時間は平均約38 µs/区間だった。現在の統合バッチ形状でのCUDA起動・再capture回数は未計測。[採用後ログ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-mtp3-catchup-adopted-20261126/session-batch-01) · [採用前の計測フォルダ](/home/t-saka/Documents/Codex/benchmark-archive/rocm/2026-11-26/rocm-graph-granularity-20261126/)（生のNsightトレースは2026-12-01に整理）
 
 HyperFlareは、準備済みの形状と固定アドレスの作業領域を使い、ドラフト・本体検証・採用・状態確定をCUDA Graphに入れる。Qwen3.8の `PreparedMTP` はドラフト履歴だけを書き込む `cache_only` も持つ。確定履歴は、本体の実際の隠れ状態と採用トークンから作り直す。候補の再帰計算で得た近似状態は、そのまま確定キャッシュにはしない。[HyperFlare設計](https://github.com/NVIDIA/hyperflare-inference/blob/main/docs/mtp-design.md) · [Qwen3.8のPreparedMTP実装](https://github.com/NVIDIA/hyperflare-inference/blob/main/ignition/recipes/qwen38/mtp.py)
 

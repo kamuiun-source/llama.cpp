@@ -6,7 +6,7 @@
 
 ## 今の参照先
 
-- **Furnaceの27B・MI50単体** — MTP候補2個（本体3位置）が通常設定。試作フラグと計測はFurnace専用の資料を参照。[起動・フラグ](../research/furnace/README.md) · [実測](../research/furnace/27b-benchmarks.md)
+- **Furnaceの27B・MI50単体** — MTP候補2個（本体3位置）が通常設定。試作フラグと計測はFurnace専用の資料を参照。[Furnace側の起動・フラグ](/home/t-saka/Documents/Codex/furnace/source/fork-docs/README.md) · [今回の追加試作](/home/t-saka/Documents/Codex/furnace/source/fork-docs/27b-benchmarks.md#furnaceでの3件の追加試作) · [比較の記録](../research/furnace/27b-benchmarks.md)
 - **通常起動** — ROCm統合版は固定MTP 3幅・プリフィル2,048幅。[起動設定](../rocm/10-decode-pipeline.md#単一バンク固定3幅の採用設定) · [採用フラグ](runtime-flags.md#linux-rocm固定3幅の採用設定)
 - **最新の計測** — 8Kでは2,048幅で351.69 tok/s、MI50最小空き720 MiB。3,072幅は比較用。[最新計測](../rocm/latest-performance.md) · [プリフィル比較](../rocm/11-prefill-width.md)
 - **次に調べる箇所** — 外側の幅2,048を固定し、内側のExpertグラフ準備・同期待ち、MI50のgate/upとdown、RTXのQSAとGDN、計算と重ならないExpert転送を分けて測る。[公開実装と計測項目](../research/prefill/rocm-prefill-public-implementations-20261129.md)
